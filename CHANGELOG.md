@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [7.5.0] - 2026-11-30
+
 ### Added
 
 - The ontology declares which entities are **identifiers** — values that uniquely
@@ -35,6 +37,29 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   nothing linked to this install, `4` the server could not be reached, `5` this
   install was revoked — so "nothing is stored for you" stays distinct from "we
   could not ask" and from "your access was withdrawn".
+- `ironmon serve` publishes three live **system** readings for a monitoring
+  consumer's summary view: `system.load_average.{1m,5m,15m}` (null on Windows,
+  which has no load average), `system.processes.total` (null on macOS), and
+  `system.connections.active`. They come from the cheap `SystemStats` path and the
+  connection enumerator and refresh on the live cadence, so a consumer gets them in
+  a single `system` domain poll. `ONTOLOGY_VERSION` is bumped to `1.2`.
+
+### Changed
+
+- `ironmon serve` now samples independent segments in parallel. The HTTP sampler
+  runs one thread per lane — a shared lane for the hardware segments that contend
+  on the global reader lock, and an independent lane for `inference` and `agents`,
+  which no longer wait behind a hardware pass. Within a lane a due live tier is
+  scheduled ahead of a merely-due inventory tier, with a staleness ceiling so
+  inventory still refreshes on time. Static readers (`system` OS info and `board`)
+  moved from the live tier to inventory, where they belong. Together these cut the
+  60–100 s lag a consumer saw on live inference token counters and GPU
+  utilisation: live readings now refresh on their own ~2 s cadence instead of
+  trailing a slow inventory pass. Age is still per reading — check `age_ms`.
+- Inference GPU matching now reads a cached GPU identity (PCI bus id and UUID, keyed
+  by merged adapter index) that the GPU readers publish, instead of pulling the GPU
+  readers into the inference closure. Inference no longer shares the hardware lock,
+  so a slow GPU pass cannot delay inference readings.
 
 ## [7.4.1] - 2026-11-23
 
