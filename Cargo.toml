@@ -155,6 +155,9 @@ open = { version = "5.3", optional = true }
 
 # Optional dependencies for remote AI backends
 reqwest = { version = "0.12", features = ["blocking", "json"], optional = true }
+# Registration and the install token for the `/v1/metrics` push, shared with the
+# other NERVOSYS apps. No transport of its own: IronMonitor hands it reqwest.
+irontelemetry = { version = "0.2.0", default-features = false, optional = true }
 native-tls = { version = "0.2", optional = true }
 
 # Logging
@@ -331,7 +334,7 @@ gui = [
 ]
 
 # Remote AI backend support (OpenAI, Anthropic, Ollama, etc.)
-remote-backends = ["reqwest", "native-tls"]
+remote-backends = ["reqwest", "native-tls", "dep:irontelemetry"]
 
 # Fleet-scale metric store on Apache Iceberg.
 #

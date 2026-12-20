@@ -7,6 +7,30 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- **Registration goes through IronTelemetry** (`irontelemetry` 0.2.0, the
+  telemetry client the other NERVOSYS apps use). `ironmon serve` gets its token
+  for the `/v1/metrics` push from it, under the same registration, backoff and
+  safeguards: a 401 rotates the token (at most once a day) and a 403 stops it for
+  a day, where a 403 used to stop it for good. Its state lives in a `telemetry`
+  folder beside the consent record. On first use it takes over the existing
+  install id, so the install stays one install, and the old `telemetry_token`
+  file is deleted (a new token is issued for the same id). An install already
+  revoked stays off.
+- **IronTelemetry's opt-outs now apply too:** `DO_NOT_TRACK`, `CI`,
+  `NERVOSYS_TELEMETRY=0` and an opt-out recorded by another NERVOSYS app stop
+  the push before anything is registered. IronMonitor's own consent and
+  `--no-telemetry` / `--offline` / `IRONMON_NO_TELEMETRY` are unchanged.
+
+### Fixed
+
+- **The issued token never leaves for another endpoint.** With
+  `IRONMON_TELEMETRY_ENDPOINT` set, the token nervosys issued was still sent to
+  the replacement destination (and `verify-my-profile` read it back from there);
+  it now goes only to nervosys's own endpoint. `IRONMON_TELEMETRY_TOKEN` is the
+  token for another destination.
+
 ## [7.5.0] - 2026-11-30
 
 ### Added
