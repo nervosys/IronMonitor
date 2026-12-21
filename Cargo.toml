@@ -110,8 +110,11 @@ arc-swap = "1.9.2"
 chrono = { version = "0.4", features = ["serde"] }
 # File integrity needs a cryptographic hash. Size and mtime are trivially
 # forged by anything that can write the file in the first place, and detection
-# software that overstates what it checked is worse than none.
-sha2 = "0.11"
+# software that overstates what it checked is worse than none. IronCrypto's
+# SHA-256, as everything in the IronSecurity stack uses.
+ic-hash = "0.11.0"
+# The Digest trait the ic-hash functions implement.
+ic-core = "0.11.0"
 hex = "0.4"
 async-trait = "0.1"                                # Used unconditionally by the agent module
 
@@ -154,8 +157,19 @@ open = { version = "5.3", optional = true }
 # owner's decision: listing models belongs to IronVault's own surfaces.
 
 # Optional dependencies for remote AI backends
-reqwest = { version = "0.12", features = ["blocking", "json"], optional = true }
-native-tls = { version = "0.2", optional = true }
+# TLS is rustls on IronCrypto's provider (`src/tls.rs`), not the operating
+# system's library: reqwest is built with no provider of its own, so every
+# client comes from `crate::tls`, which installs IronCrypto first. The roots
+# are the Mozilla list; IronPKI will judge certificates once it ships a rustls
+# verifier (nervosys/IronPKI#1).
+reqwest = { version = "0.12", default-features = false, features = ["blocking", "json", "http2", "charset", "rustls-tls-webpki-roots-no-provider"], optional = true }
+ic-rustls = { version = "0.11.0", optional = true }
+# The endpoint probe speaks TLS itself, on the same provider and roots.
+rustls = { version = "0.23", default-features = false, features = ["std"], optional = true }
+webpki-roots = { version = "1", optional = true }
+# The fleet-store host identifier's sixteen random bytes: IronCrypto's DRBG,
+# seeded from the operating system.
+ic-drbg = { version = "0.11.0", optional = true }
 
 # Logging
 env_logger = { version = "0.11", optional = true }
@@ -206,12 +220,6 @@ drm-ffi = { version = "0.8", optional = true }
 windows = { version = "0.58", features = [
     "Win32_Foundation",
     "Win32_Security",
-    # `ProcessPrng`, the OS CSPRNG, for the `fleet-store` host identifier. Unix
-    # reads `/dev/urandom` for the same sixteen bytes; Windows has no equivalent
-    # path, and a fleet join key drawn from a clock-seeded generator collides on
-    # exactly the population it has to distinguish — machines imaged from one
-    # template and booted together.
-    "Win32_Security_Cryptography",
     "Win32_System_SystemInformation",
     # TPM Base Services (TBS): read the TPM's fixed properties and endorsement
     # key for the device profile. No other Windows API reaches the raw TPM.
@@ -275,6 +283,8 @@ tokio = { version = "1.41", features = ["full", "test-util"] }
 # only: nothing in the shipped crate consumes a scan.
 futures = "0.3"
 criterion = { version = "0.5", features = ["html_reports"] }
+# `tls` tests read the installed provider's groups.
+rustls = { version = "0.23", default-features = false, features = ["std"] }
 
 [[bench]]
 name = "cpu_stats"
@@ -331,7 +341,7 @@ gui = [
 ]
 
 # Remote AI backend support (OpenAI, Anthropic, Ollama, etc.)
-remote-backends = ["reqwest", "native-tls"]
+remote-backends = ["reqwest", "ic-rustls", "rustls", "webpki-roots"]
 
 # Fleet-scale metric store on Apache Iceberg.
 #
@@ -343,7 +353,7 @@ remote-backends = ["reqwest", "native-tls"]
 # existing `src/tsdb` file store and the Prometheus exporter, not the vendor
 # telemetry that `src/consent.rs` says this crate does not do. See the module
 # header of `src/fleet_store` for why that distinction is load-bearing.
-fleet-store = ["iceberg","arrow-array","arrow-schema","parquet","tokio"]
+fleet-store = ["iceberg","arrow-array","arrow-schema","parquet","tokio","ic-drbg"]
 # Local AI backends
 local-ollama = ["remote-backends"]   # Ollama local inference server
 # llama.cpp via the `llama-cli` executable (subprocess, no bindings or C++ build).

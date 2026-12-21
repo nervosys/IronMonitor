@@ -653,7 +653,7 @@ pub struct Accepted {
 pub fn send(settings: &Settings, body: &Value) -> Result<Accepted, SendError> {
     use std::io::Read;
 
-    let client = reqwest::blocking::Client::builder()
+    let client = crate::tls::blocking_client_builder()
         .timeout(Duration::from_secs(10))
         // A redirect would carry the auth headers to a host nobody named.
         .redirect(reqwest::redirect::Policy::none())

@@ -35,7 +35,7 @@ pub fn get(url: &str, timeout: Duration, headers: &[(&str, &str)]) -> Result<Rep
     std::thread::scope(|scope| {
         scope
             .spawn(move || {
-                let client = reqwest::blocking::Client::builder()
+                let client = crate::tls::blocking_client_builder()
                     .timeout(timeout)
                     // Not followed: a cross-host redirect would carry custom auth headers
                     // (such as `x-api-key`) to a host nobody configured.

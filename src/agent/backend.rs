@@ -753,7 +753,7 @@ impl BackendDiscovery {
         #[cfg(feature = "remote-backends")]
         {
             use std::time::Duration;
-            let Ok(client) = reqwest::blocking::Client::builder()
+            let Ok(client) = crate::tls::blocking_client_builder()
                 .timeout(Duration::from_secs(2)) // 2s timeout for discovery
                 .connect_timeout(Duration::from_secs(1)) // 1s connect timeout
                 .build()
