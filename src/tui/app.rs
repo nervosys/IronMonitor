@@ -58,7 +58,7 @@ fn build_preferred_agent() -> Option<Agent> {
 fn build_ollama_config() -> Option<AgentConfig> {
     use crate::agent::backend::BackendConfig;
 
-    let client = reqwest::blocking::Client::builder()
+    let client = crate::tls::blocking_client_builder()
         .connect_timeout(Duration::from_secs(1))
         .timeout(Duration::from_secs(2))
         .build()

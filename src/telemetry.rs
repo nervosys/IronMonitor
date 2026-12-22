@@ -129,7 +129,7 @@ fn register(install_id: &str) -> Registered {
         "service.version": env!("CARGO_PKG_VERSION"),
         "os.type": std::env::consts::OS,
     });
-    let Ok(client) = reqwest::blocking::Client::builder()
+    let Ok(client) = crate::tls::blocking_client_builder()
         .timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none())
         .build()
@@ -212,7 +212,7 @@ pub fn readback() -> Readback {
     let Some(tok) = token() else {
         return Readback::NoToken;
     };
-    let Ok(client) = reqwest::blocking::Client::builder()
+    let Ok(client) = crate::tls::blocking_client_builder()
         .timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none())
         .build()

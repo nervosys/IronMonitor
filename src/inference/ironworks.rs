@@ -563,7 +563,7 @@ pub fn fetch(base_url: &str, timeout: Duration) -> Result<MetricsV1, SourceError
 
 #[cfg(feature = "remote-backends")]
 fn build_client(timeout: Duration) -> Result<reqwest::blocking::Client, SourceError> {
-    reqwest::blocking::Client::builder()
+    crate::tls::blocking_client_builder()
         .timeout(timeout)
         // Not followed: a cross-host redirect would carry custom auth headers
         // (such as `x-api-key`) to a host nobody configured.

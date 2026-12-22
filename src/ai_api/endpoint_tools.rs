@@ -83,6 +83,26 @@ mod tests {
         }
     }
 
+    /// Network: the probe's handshake (rustls on IronCrypto) accepts a public
+    /// host and refuses one whose certificate chains to no trusted root.
+    #[test]
+    #[ignore = "needs the network"]
+    fn https_probe_checks_certificates_on_ironcrypto() {
+        let probe_url = |url: &str| {
+            probe(Params {
+                url: url.into(),
+                timeout_ms: 10_000,
+                method: "HEAD".into(),
+            })
+            .unwrap()
+        };
+        let ok = probe_url("https://github.com/");
+        assert_eq!(ok["status"], "completed", "{ok}");
+        let bad = probe_url("https://untrusted-root.badssl.com/");
+        assert_eq!(bad["status"], "failed", "{bad}");
+        assert!(bad.to_string().contains("UnknownIssuer"), "{bad}");
+    }
+
     #[test]
     fn endpoint_rejects_credentials_and_non_http_urls() {
         for url in [
@@ -199,9 +219,9 @@ impl ReadWrite for std::net::TcpStream {
     }
 }
 #[cfg(feature = "remote-backends")]
-impl ReadWrite for native_tls::TlsStream<std::net::TcpStream> {
+impl ReadWrite for rustls::StreamOwned<rustls::ClientConnection, std::net::TcpStream> {
     fn timeouts(&self, remaining: std::time::Duration) -> std::io::Result<()> {
-        self.get_ref().timeouts(remaining)
+        self.sock.timeouts(remaining)
     }
 }
 
@@ -319,43 +339,39 @@ fn probe(p: Params) -> Result<Value> {
         .set_write_timeout(Some(remaining))
         .map_err(|e| IronError::Other(e.to_string()))?;
     let mut stream: Box<dyn ReadWrite> = if url.scheme() == "https" {
-        let connector =
-            native_tls::TlsConnector::new().map_err(|e| IronError::Other(e.to_string()))?;
-        socket
-            .set_nonblocking(true)
+        // rustls on IronCrypto (`crate::tls`), certificates checked against
+        // the Mozilla roots. The socket's timeouts are reset to the time left
+        // before every step, so the deadline bounds the whole handshake.
+        let config = crate::tls::client_config().map_err(|e| IronError::Other(e.to_string()))?;
+        let name = rustls::pki_types::ServerName::try_from(host.to_string())
+            .map_err(|e| IronError::Other(format!("{host} is not a TLS server name: {e}")))?;
+        let mut conn = rustls::ClientConnection::new(config, name)
             .map_err(|e| IronError::Other(e.to_string()))?;
-        let mut handshake = connector.connect(host, socket);
-        loop {
-            match handshake {
-                Ok(s) => {
-                    s.get_ref()
-                        .set_nonblocking(false)
-                        .map_err(|e| IronError::Other(e.to_string()))?;
-                    stages.push(json!({"stage":"tls","status":"succeeded","duration_ms":tls_started.elapsed().as_secs_f64()*1000.0,"certificate_validation":true}));
-                    break Box::new(s) as Box<dyn ReadWrite>;
-                }
-                Err(native_tls::HandshakeError::Failure(e)) => {
-                    return Ok(failure(
-                        "tls",
-                        e.to_string(),
-                        &mut stages,
-                        tls_started.elapsed(),
-                    ))
-                }
-                Err(native_tls::HandshakeError::WouldBlock(mid)) => {
-                    if Instant::now() >= deadline {
-                        return Ok(failure(
-                            "tls",
-                            "Overall deadline expired during TLS handshake".into(),
-                            &mut stages,
-                            tls_started.elapsed(),
-                        ));
-                    }
-                    std::thread::sleep(Duration::from_millis(1));
-                    handshake = mid.handshake();
-                }
+        let mut socket = socket;
+        while conn.is_handshaking() {
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return Ok(failure(
+                    "tls",
+                    "Overall deadline expired during TLS handshake".into(),
+                    &mut stages,
+                    tls_started.elapsed(),
+                ));
+            }
+            if let Err(e) = socket
+                .timeouts(left)
+                .and_then(|_| conn.complete_io(&mut socket).map(|_| ()))
+            {
+                return Ok(failure(
+                    "tls",
+                    e.to_string(),
+                    &mut stages,
+                    tls_started.elapsed(),
+                ));
             }
         }
+        stages.push(json!({"stage":"tls","status":"succeeded","duration_ms":tls_started.elapsed().as_secs_f64()*1000.0,"certificate_validation":true}));
+        Box::new(rustls::StreamOwned::new(conn, socket))
     } else {
         stages.push(json!({"stage":"tls","status":"not_applicable","reason":"Endpoint uses HTTP"}));
         Box::new(socket)
