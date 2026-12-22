@@ -197,14 +197,14 @@ pub mod process_monitor; // Unified process monitoring with GPU attribution
 pub mod process_tree; // Process tree visualization with container/cgroup awareness
 pub mod profile; // Hardware profile inspector (NVPI / XTU / Ryzen Master / nvme-cli style)
 pub mod region; // Rough EU/EEA detection, to make the device profile opt-in there
-#[cfg(feature = "remote-backends")]
-pub mod tls; // HTTP clients on IronCrypto (the IronSecurity stack)
 pub mod sandbox; // Sandbox and VM detection for ethical data collection
 pub mod services; // System service monitoring and control
 pub mod silicon; // New: Unified silicon monitoring (CPU, NPU, I/O, network)
 pub mod stats;
 pub mod system_stats; // System-wide stats (load avg, vmstat, uptime) - Linux/BSD style
 pub mod telemetry; // System telemetry to telemetry.nervosys.ai (opt-out; see consent)
+#[cfg(feature = "remote-backends")]
+pub mod tls; // HTTP clients on IronCrypto (the IronSecurity stack)
 pub mod tsdb; // Time-series database for recording metrics
 pub mod tuning; // Use-case detection and hardware profile recommendations
 pub mod usb; // USB device enumeration
