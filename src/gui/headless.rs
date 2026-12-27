@@ -594,7 +594,10 @@ mod app_tab_tests {
             for clipped in &output.shapes {
                 collect_shape_text_rects(&clipped.shape, &mut labels);
             }
-            assert!(labels.iter().any(|(text, _)| text.contains('@')));
+            // `host@os`, or its start and an ellipsis on a machine with a long name.
+            assert!(labels
+                .iter()
+                .any(|(text, _)| text.contains('@') || text.ends_with('…')));
             assert!(labels.iter().any(|(text, _)| text == "IronMonitor"));
             assert!(labels.iter().any(|(text, _)| text == "AI"));
             let settings = labels
@@ -619,6 +622,44 @@ mod app_tab_tests {
                 }
             }
         }
+    }
+
+    /// CI runners have names long enough to fill the header, which no developer
+    /// machine here does, so this supplies one rather than relying on the host.
+    #[test]
+    fn a_long_host_name_is_shortened_clear_of_the_settings_control() {
+        use crate::gui::{app::Tab, dewey_chrome::draw_native};
+
+        let host = format!("{}@macOS", "a-very-long-runner-name-".repeat(6));
+        let ctx = egui::Context::default();
+        let input = egui::RawInput {
+            screen_rect: Some(egui::Rect::from_min_size(
+                egui::Pos2::ZERO,
+                egui::vec2(800.0, 600.0),
+            )),
+            ..Default::default()
+        };
+        let (mut tab, mut settings_open) = (Tab::Inference, false);
+        let output = ctx.run(input, |ctx| {
+            egui::TopBottomPanel::top("top_panel").show(ctx, |ui| {
+                draw_native(ui, &mut tab, &mut settings_open, &host);
+            });
+        });
+        let mut labels = Vec::new();
+        for clipped in &output.shapes {
+            collect_shape_text_rects(&clipped.shape, &mut labels);
+        }
+        let shown = labels
+            .iter()
+            .find(|(text, _)| text.ends_with('…'))
+            .expect("shortened host name");
+        let kept = shown.0.trim_end_matches('…');
+        assert!(kept.len() > 10 && host.starts_with(kept), "{kept:?}");
+        let settings = labels
+            .iter()
+            .find(|(text, _)| text == "Settings")
+            .expect("Settings control");
+        assert!(shown.1.max.x <= settings.1.min.x);
     }
 
     /// The reported bug was "AI backends do not work". The CLI path answered a
