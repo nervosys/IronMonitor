@@ -23,15 +23,27 @@ use crate::consent::{ConsentManager, ConsentScope};
 pub const ENDPOINT: &str = "https://telemetry.nervosys.ai/v1/metrics";
 
 /// The bearer token for the collector: `IRONMON_TELEMETRY_TOKEN`, else the one
-/// this install was issued by [`ensure_token`]. None is built in: ingest tokens
-/// are private, and anything compiled from this public source would not be.
+/// this install was issued by [`ensure_token`], read without registering. The
+/// issued token goes only to nervosys's own endpoint, never to one
+/// `IRONMON_TELEMETRY_ENDPOINT` names. None is built in: ingest tokens are
+/// private, and anything compiled from this public source would not be.
 pub fn token() -> Option<String> {
-    env_nonempty("IRONMON_TELEMETRY_TOKEN").or_else(|| {
-        let path = token_path()?;
-        let stored = std::fs::read_to_string(path).ok()?;
-        let stored = stored.trim();
-        valid_token(stored).then(|| stored.to_string())
-    })
+    env_nonempty("IRONMON_TELEMETRY_TOKEN").or_else(issued_token)
+}
+
+#[cfg(feature = "remote-backends")]
+fn issued_token() -> Option<String> {
+    if !registers() {
+        return None;
+    }
+    let config = app_config()?;
+    let dir = config.state_dir.as_deref()?;
+    irontelemetry::registration::install_token(dir, unix_secs()).filter(|t| valid_token(t))
+}
+
+#[cfg(not(feature = "remote-backends"))]
+fn issued_token() -> Option<String> {
+    None
 }
 
 fn env_nonempty(name: &str) -> Option<String> {
@@ -55,9 +67,6 @@ pub fn registers() -> bool {
         && env_nonempty("IRONMON_TELEMETRY_ENDPOINT").is_none()
 }
 
-/// The registration endpoint beside [`ENDPOINT`].
-pub const REGISTER_URL: &str = "https://telemetry.nervosys.ai/v1/register";
-
 /// What [`ensure_token`] found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum TokenState {
@@ -69,91 +78,161 @@ pub enum TokenState {
     /// cannot succeed, so stop for this run; the next run (often a newer
     /// version) tries again.
     Refused,
+    /// An opt-out IronTelemetry honours for every NERVOSYS app (`DO_NOT_TRACK`,
+    /// `CI`, `NERVOSYS_TELEMETRY=0`, `IRONMON_NO_TELEMETRY`, or an opt-out
+    /// recorded in its folder): nothing was registered or sent.
+    OptedOut,
     /// Not now (offline, rate limited, server busy): try again later.
     Later,
 }
 
-/// The token to send, registering this install first if it has none, or if
-/// `rotate` asks for a fresh one after the collector refused the old. The call
-/// is made only after consent has been checked, so an opted-out install never
-/// contacts nervosys. A revocation is recorded and honoured from then on.
+/// The token to send, registering this install first if that is due, through
+/// IronTelemetry: the same registration, backoff and safeguards as the other
+/// NERVOSYS apps. `refused` reports the token the collector just answered 401
+/// or 403 for, before asking again: a 401 rotates it (at most once a day), a
+/// 403 stops it for a day. The call is made only after consent has been
+/// checked, so an opted-out install never contacts nervosys. It blocks (a
+/// registration request; on Windows, restricting the token file), so it runs
+/// on the push thread.
 #[cfg(feature = "remote-backends")]
-pub fn ensure_token(rotate: bool) -> TokenState {
+pub fn ensure_token(refused: Option<(&str, u16)>) -> TokenState {
+    use irontelemetry::token::{self, TokenState as Issued};
     if revoked() {
         return TokenState::Revoked;
     }
-    if !rotate {
-        if let Some(t) = token() {
-            return TokenState::Ready(t);
-        }
-    }
-    let Some(id) = install_id() else {
+    let Some(config) = app_config() else {
         return TokenState::Later;
     };
-    match register(&id) {
-        Registered::Token(t) => {
-            store_token(&t);
-            TokenState::Ready(t)
-        }
-        Registered::Revoked => {
-            if let Some(path) = revoked_path() {
-                let _ = std::fs::write(path, "revoked\n");
+    if let Some((used, status)) = refused {
+        token::refused(&config, used, status);
+    }
+    match token::token(&config, &Transport::new()) {
+        Issued::Ready { token, origin } => {
+            if token::on_origin(&origin, &endpoint()) && valid_token(&token) {
+                TokenState::Ready(token)
+            } else {
+                TokenState::Later
             }
-            if let Some(path) = token_path() {
-                let _ = std::fs::remove_file(path);
-            }
-            TokenState::Revoked
         }
-        Registered::Refused => TokenState::Refused,
-        Registered::Later => TokenState::Later,
+        Issued::OptedOut => TokenState::OptedOut,
+        Issued::Revoked => TokenState::Revoked,
+        Issued::Refused => TokenState::Refused,
+        Issued::NoState | Issued::Later => TokenState::Later,
+    }
+}
+
+/// What IronTelemetry is told about IronMonitor. Its folder sits beside the
+/// consent record; on first use it takes over the install id IronMonitor
+/// already had, so the install stays one install to nervosys, and the token
+/// file IronMonitor kept before is deleted (a new one is issued for the same
+/// id).
+#[cfg(feature = "remote-backends")]
+fn app_config() -> Option<irontelemetry::AppConfig> {
+    let dir = telemetry_dir()?;
+    adopt_legacy_install_id(&dir);
+    if let Some(path) = legacy_path("telemetry_token") {
+        let _ = std::fs::remove_file(path);
+    }
+    Some(
+        irontelemetry::AppConfig::new("ironmon", env!("CARGO_PKG_VERSION"), Some(dir))
+            .with_opt_out_env("IRONMON_NO_TELEMETRY"),
+    )
+}
+
+/// IronTelemetry's folder: `telemetry` beside the consent record.
+#[cfg(feature = "remote-backends")]
+fn telemetry_dir() -> Option<PathBuf> {
+    Some(
+        ConsentManager::default_path()
+            .ok()?
+            .with_file_name("telemetry"),
+    )
+}
+
+/// Give IronTelemetry the install id IronMonitor made before it, once: only
+/// when IronTelemetry has none yet and the old one is well formed.
+#[cfg(feature = "remote-backends")]
+fn adopt_legacy_install_id(dir: &std::path::Path) {
+    if let Some(old) = legacy_path("install_id") {
+        adopt_install_id_from(dir, &old);
+    }
+}
+
+/// [`adopt_legacy_install_id`] with the old file named, for tests.
+#[cfg(any(test, feature = "remote-backends"))]
+fn adopt_install_id_from(dir: &std::path::Path, old: &std::path::Path) {
+    let target = dir.join("install-id");
+    if target.exists() {
+        return;
+    }
+    let Ok(old) = std::fs::read_to_string(old) else {
+        return;
+    };
+    let old = old.trim();
+    if !(old.len() == 32 && old.bytes().all(|b| b.is_ascii_hexdigit())) {
+        return;
+    }
+    let _ = std::fs::create_dir_all(dir);
+    let _ = std::fs::write(&target, format!("{old}\n"));
+}
+
+/// A file beside the consent record, where IronMonitor kept its telemetry
+/// state before IronTelemetry.
+fn legacy_path(name: &str) -> Option<PathBuf> {
+    Some(ConsentManager::default_path().ok()?.with_file_name(name))
+}
+
+#[cfg(feature = "remote-backends")]
+fn unix_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// IronTelemetry's transport over IronMonitor's own blocking reqwest client:
+/// ten seconds, no redirects, a capped body.
+#[cfg(feature = "remote-backends")]
+struct Transport(Option<reqwest::blocking::Client>);
+
+#[cfg(feature = "remote-backends")]
+impl Transport {
+    fn new() -> Transport {
+        Transport(
+            reqwest::blocking::Client::builder()
+                .timeout(Duration::from_secs(10))
+                .redirect(reqwest::redirect::Policy::none())
+                .user_agent(concat!("ironmon/", env!("CARGO_PKG_VERSION")))
+                .build()
+                .ok(),
+        )
     }
 }
 
 #[cfg(feature = "remote-backends")]
-enum Registered {
-    Token(String),
-    Revoked,
-    Refused,
-    Later,
-}
-
-/// One `POST /v1/register`. The body carries the install id, version and OS
-/// type and nothing else; the endpoint rejects any other field. 201 and 200
-/// carry a token, 403 means stop, and anything else means try later.
-#[cfg(feature = "remote-backends")]
-fn register(install_id: &str) -> Registered {
-    use std::io::Read;
-    let body = serde_json::json!({
-        "service.name": "ironmon",
-        "telemetry.install_id": install_id,
-        "service.version": env!("CARGO_PKG_VERSION"),
-        "os.type": std::env::consts::OS,
-    });
-    let Ok(client) = reqwest::blocking::Client::builder()
-        .timeout(Duration::from_secs(10))
-        .redirect(reqwest::redirect::Policy::none())
-        .build()
-    else {
-        return Registered::Later;
-    };
-    let Ok(response) = client.post(REGISTER_URL).json(&body).send() else {
-        return Registered::Later;
-    };
-    match response.status().as_u16() {
-        200 | 201 => {
-            let mut text = String::new();
-            if response.take(16 * 1024).read_to_string(&mut text).is_err() {
-                return Registered::Later;
-            }
-            serde_json::from_str::<serde_json::Value>(&text)
-                .ok()
-                .and_then(|v| v.get("token")?.as_str().map(str::to_string))
-                .filter(|t| valid_token(t))
-                .map_or(Registered::Later, Registered::Token)
+impl irontelemetry::Transport for Transport {
+    fn send(
+        &self,
+        req: irontelemetry::Request<'_>,
+    ) -> Result<irontelemetry::Response, irontelemetry::TransportError> {
+        use std::io::Read;
+        let client = self
+            .0
+            .as_ref()
+            .ok_or_else(|| irontelemetry::TransportError("no HTTP client".into()))?;
+        let mut builder = match req.method {
+            irontelemetry::Method::Get => client.get(req.url),
+            irontelemetry::Method::Post => client.post(req.url).body(req.body.to_vec()),
+        };
+        for (name, value) in req.headers {
+            builder = builder.header(*name, value);
         }
-        403 => Registered::Revoked,
-        400 => Registered::Refused,
-        _ => Registered::Later,
+        let response = builder
+            .send()
+            .map_err(|e| irontelemetry::TransportError(e.to_string()))?;
+        let status = response.status().as_u16();
+        let mut body = Vec::new();
+        let _ = response.take(16 * 1024).read_to_end(&mut body);
+        Ok(irontelemetry::Response { status, body })
     }
 }
 
@@ -274,14 +353,6 @@ pub fn mark_device_notice_shown() {
     }
 }
 
-fn token_path() -> Option<PathBuf> {
-    Some(
-        ConsentManager::default_path()
-            .ok()?
-            .with_file_name("telemetry_token"),
-    )
-}
-
 fn revoked_path() -> Option<PathBuf> {
     Some(
         ConsentManager::default_path()
@@ -290,31 +361,11 @@ fn revoked_path() -> Option<PathBuf> {
     )
 }
 
-/// Whether nervosys has revoked this install's telemetry.
+/// Whether nervosys revoked this install's telemetry before IronTelemetry kept
+/// that state (a revocation now stops it for a day, the rule every NERVOSYS app
+/// follows). An install revoked then stays off, as it was told.
 pub fn revoked() -> bool {
     revoked_path().is_some_and(|p| p.exists())
-}
-
-/// Keep the issued token beside the consent record, readable only by its owner
-/// where the platform has such a mode (the Windows profile directory is already
-/// private to the user).
-#[cfg(feature = "remote-backends")]
-fn store_token(token: &str) {
-    let Some(path) = token_path() else { return };
-    if let Some(dir) = path.parent() {
-        let _ = std::fs::create_dir_all(dir);
-    }
-    let mut options = std::fs::OpenOptions::new();
-    options.write(true).create(true).truncate(true);
-    #[cfg(unix)]
-    {
-        use std::os::unix::fs::OpenOptionsExt;
-        options.mode(0o600);
-    }
-    if let Ok(mut file) = options.open(&path) {
-        use std::io::Write;
-        let _ = file.write_all(token.as_bytes());
-    }
 }
 
 /// How often `ironmon serve` sends it.
@@ -442,19 +493,23 @@ fn normalize_locale(raw: &str) -> String {
     base.replace('-', "_").chars().take(20).collect()
 }
 
-fn install_id_path() -> Option<PathBuf> {
-    Some(
-        ConsentManager::default_path()
-            .ok()?
-            .with_file_name("install_id"),
-    )
+/// This installation's random id, created on first use: the one IronTelemetry
+/// registers and keeps (taking over the id IronMonitor made before it), so the
+/// readings and the registration name the same install. It is not derived from
+/// the hardware, the user or the host name, and deleting the file makes a new
+/// one.
+#[cfg(feature = "remote-backends")]
+pub fn install_id() -> Option<String> {
+    let dir = telemetry_dir()?;
+    adopt_legacy_install_id(&dir);
+    irontelemetry::registration::ensure_install_id(&dir)
 }
 
-/// A random id for this installation, created on first use and kept beside the
-/// consent record. It is not derived from the hardware, the user or the host
-/// name, and deleting the file makes a new one.
+/// This installation's random id (nothing is registered without
+/// `remote-backends`), kept beside the consent record.
+#[cfg(not(feature = "remote-backends"))]
 pub fn install_id() -> Option<String> {
-    let path = install_id_path()?;
+    let path = legacy_path("install_id")?;
     if let Ok(existing) = std::fs::read_to_string(&path) {
         let existing = existing.trim();
         if existing.len() == 32 && existing.bytes().all(|b| b.is_ascii_hexdigit()) {
@@ -470,6 +525,7 @@ pub fn install_id() -> Option<String> {
 }
 
 /// 128 random bits as hex, from the OS-seeded keys `RandomState` draws.
+#[cfg(any(test, not(feature = "remote-backends")))]
 fn random_hex_128() -> String {
     use std::collections::hash_map::RandomState;
     use std::hash::{BuildHasher, Hasher};
@@ -542,6 +598,42 @@ mod tests {
         }
         let os = &attrs.iter().find(|(k, _)| *k == "os.type").unwrap().1;
         assert!(["linux", "windows", "macos"].contains(&os.as_str()) || !os.is_empty());
+    }
+
+    #[test]
+    fn the_old_install_id_is_taken_over_once_and_only_if_well_formed() {
+        let base = std::env::temp_dir().join(format!("ironmon-adopt-{}", random_hex_128()));
+        let dir = base.join("telemetry");
+        let old = base.join("install_id");
+        std::fs::create_dir_all(&base).unwrap();
+
+        std::fs::write(&old, "not-an-id\n").unwrap();
+        adopt_install_id_from(&dir, &old);
+        assert!(
+            !dir.join("install-id").exists(),
+            "a malformed id was taken over"
+        );
+
+        let id = "0123456789abcdef0123456789ABCDEF";
+        std::fs::write(&old, format!("{id}\n")).unwrap();
+        adopt_install_id_from(&dir, &old);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("install-id"))
+                .unwrap()
+                .trim(),
+            id
+        );
+
+        // IronTelemetry's own id is never replaced.
+        std::fs::write(&old, "ffffffffffffffffffffffffffffffff").unwrap();
+        adopt_install_id_from(&dir, &old);
+        assert_eq!(
+            std::fs::read_to_string(dir.join("install-id"))
+                .unwrap()
+                .trim(),
+            id
+        );
+        let _ = std::fs::remove_dir_all(&base);
     }
 
     #[test]
