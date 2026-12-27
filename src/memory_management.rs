@@ -210,7 +210,7 @@ impl MemoryInfo {
     /// Get usage percentage; `None` when the used figure or the total is unknown
     pub fn usage_percent(&self) -> Option<f64> {
         let used = self.used?;
-        (self.total > 0).then(|| (used as f64 / self.total as f64) * 100.0)
+        (self.total > 0).then_some((used as f64 / self.total as f64) * 100.0)
     }
 
     /// Get memory pressure level; `None` when usage could not be determined
@@ -258,7 +258,7 @@ impl SwapInfo {
     /// the used figure was not established
     pub fn usage_percent(&self) -> Option<f64> {
         let used = self.used?;
-        (self.total > 0).then(|| (used as f64 / self.total as f64) * 100.0)
+        (self.total > 0).then_some((used as f64 / self.total as f64) * 100.0)
     }
 
     /// Check if swap is configured
@@ -668,7 +668,7 @@ impl MemoryMonitor {
         });
 
         // Nothing compressed yet means there is no ratio to report.
-        let compression_ratio = (compressed > 0).then(|| original as f64 / compressed as f64);
+        let compression_ratio = (compressed > 0).then_some(original as f64 / compressed as f64);
 
         self.swap.zram = Some(ZramInfo {
             device: names.join(","),
@@ -783,7 +783,7 @@ impl MemoryMonitor {
                         if rss > 0 {
                             // `None`, not 0.0, when total is unread: 0.0 would say the process uses none of it.
                             let memory_percent = (self.memory.total > 0)
-                                .then(|| (rss as f64 / self.memory.total as f64) * 100.0);
+                                .then_some((rss as f64 / self.memory.total as f64) * 100.0);
 
                             processes.push(ProcessMemory {
                                 pid,
@@ -985,7 +985,7 @@ impl MemoryMonitor {
                     let vms = parts[3].trim_matches('"').parse::<u64>().ok();
 
                     let memory_percent = (self.memory.total > 0)
-                        .then(|| (rss as f64 / self.memory.total as f64) * 100.0);
+                        .then_some((rss as f64 / self.memory.total as f64) * 100.0);
 
                     processes.push(ProcessMemory {
                         pid,
@@ -1283,7 +1283,8 @@ fn parse_ps_memory_rows(stdout: &str, memory_total: u64, limit: usize) -> Vec<Pr
         let rss = rss_kb * 1024;
         let vms = parts[2].parse::<u64>().ok().map(|kb| kb * 1024);
         let name = parts[3..].join(" ");
-        let memory_percent = (memory_total > 0).then(|| (rss as f64 / memory_total as f64) * 100.0);
+        let memory_percent =
+            (memory_total > 0).then_some((rss as f64 / memory_total as f64) * 100.0);
 
         processes.push(ProcessMemory {
             pid,

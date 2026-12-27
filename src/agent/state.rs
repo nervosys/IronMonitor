@@ -657,7 +657,7 @@ impl GpuState {
     /// comfortably empty is a missed alarm, not a safe default.
     pub fn memory_usage_percent(&self) -> Option<f32> {
         let (used, total) = (self.memory_used_mb?, self.memory_total_mb?);
-        (total > 0).then(|| (used as f32 / total as f32) * 100.0)
+        (total > 0).then_some((used as f32 / total as f32) * 100.0)
     }
 
     /// Power draw as a percentage of the limit, when both were measured.
