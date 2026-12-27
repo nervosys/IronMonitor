@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [8.0.0] - 2026-12-27
+
+A major release because two changes can break an existing setup: HTTPS endpoints whose
+certificate only the operating system trusts are refused, and the library's public
+`telemetry` API changed. Both are described below.
+
 ### Added
 
 - A `sensors` domain that reports individual hardware channels, each with its label,
@@ -41,11 +47,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `NERVOSYS_TELEMETRY=0` and an opt-out recorded by another NERVOSYS app stop
   the push before anything is registered. IronMonitor's own consent and
   `--no-telemetry` / `--offline` / `IRONMON_NO_TELEMETRY` are unchanged.
-- **HTTPS runs on IronCrypto through rustls**, not the operating system's TLS library,
+- **Breaking: HTTPS runs on IronCrypto through rustls**, not the operating system's TLS library,
   and offers a post-quantum hybrid key exchange first. Certificates are checked
   against Mozilla's public roots, so one that only the operating system trusts, such
   as a private or company CA on an internal AI server or a proxy, is now refused.
   Plain `http://` endpoints are unaffected. Hashing and random ids use IronCrypto too.
+- **Breaking:** `telemetry::ensure_token` takes the refused token and its HTTP status
+  instead of a `rotate` flag.
+
+### Removed
+
+- **Breaking:** the `telemetry::REGISTER_URL` constant. IronTelemetry now does the
+  registration it was for.
 
 ### Fixed
 

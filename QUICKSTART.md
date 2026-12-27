@@ -17,13 +17,13 @@ Add to your `Cargo.toml`:
 
 ```toml
 [dependencies]
-ironmonitor = { version = "7.0", features = ["nvidia"] }
+ironmonitor = { version = "8.0", features = ["nvidia"] }
 
 # Or pick specific vendors:
-# ironmonitor = { version = "7.0", features = ["nvidia", "amd", "intel"] }
+# ironmonitor = { version = "8.0", features = ["nvidia", "amd", "intel"] }
 
 # Or everything:
-# ironmonitor = { version = "7.0", features = ["full"] }
+# ironmonitor = { version = "8.0", features = ["full"] }
 ```
 
 ### CLI Tool
