@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Dependencies: `toml` 0.9, `chrono` 0.4.46 and `hostname` 0.4.2. `owned_ttf_parser` and
+  `pin-project-lite` move off versions their authors have yanked.
+
 ## [8.0.0] - 2026-12-27
 
 A major release because two changes can break an existing setup: HTTPS endpoints whose

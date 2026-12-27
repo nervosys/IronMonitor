@@ -69,8 +69,7 @@ fn features_to_check(manifest: &toml::Value) -> Vec<String> {
 fn manifest() -> toml::Value {
     let path = concat!(env!("CARGO_MANIFEST_DIR"), "/Cargo.toml");
     let text = std::fs::read_to_string(path).expect("Cargo.toml should be readable");
-    text.parse::<toml::Value>()
-        .expect("Cargo.toml should be valid TOML")
+    toml::from_str(&text).expect("Cargo.toml should be valid TOML")
 }
 
 /// Dependency names declared in the plain `[dependencies]` table — the ones that
