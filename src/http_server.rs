@@ -788,8 +788,9 @@ fn otlp_export_loop(sampler: &sampler::Sampler, push: &Push) {
 
     let mut settings = push.settings.clone();
     // Vendor telemetry registers for its own token on first use, and once more
-    // if the collector refuses the one it holds.
-    let mut rotate = false;
+    // if the collector refuses the one it holds: `refused` is that answer, for
+    // IronTelemetry to act on before it is asked again.
+    let mut refused: Option<u16> = None;
     let mut rotated = false;
     // The opt-in device profile rides every vendor push while consent is granted,
     // collected once per session the first time it is wanted and cached here.
@@ -816,15 +817,24 @@ fn otlp_export_loop(sampler: &sampler::Sampler, push: &Push) {
             failures = 0;
             continue;
         }
-        if push.vendor && crate::telemetry::registers() && (settings.headers.is_empty() || rotate) {
-            match crate::telemetry::ensure_token(rotate) {
+        if push.vendor
+            && crate::telemetry::registers()
+            && (settings.headers.is_empty() || refused.is_some())
+        {
+            let used = bearer(&settings.headers);
+            let report = refused.zip(used.as_deref()).map(|(status, t)| (t, status));
+            match crate::telemetry::ensure_token(report) {
                 crate::telemetry::TokenState::Ready(token) => {
                     settings.headers =
                         vec![("Authorization".to_string(), format!("Bearer {token}"))];
-                    rotate = false;
+                    refused = None;
                 }
                 crate::telemetry::TokenState::Revoked => {
                     log::debug!("system telemetry stopped: nervosys revoked this install");
+                    return;
+                }
+                crate::telemetry::TokenState::OptedOut => {
+                    log::debug!("system telemetry stopped: opted out (IronTelemetry)");
                     return;
                 }
                 crate::telemetry::TokenState::Refused => {
@@ -917,8 +927,13 @@ fn otlp_export_loop(sampler: &sampler::Sampler, push: &Push) {
                 // A refused token is replaced once per run; a second refusal
                 // backs off rather than spending the install's daily rotations.
                 if push.vendor && error == SendError::Status(401) && !rotated {
-                    rotate = true;
+                    refused = Some(401);
                     rotated = true;
+                }
+                // 403: this token is revoked. Reported, so IronTelemetry stops
+                // it for a day; the next ask answers Revoked and the push ends.
+                if push.vendor && error == SendError::Status(403) {
+                    refused = Some(403);
                 }
                 if push.vendor {
                     log::debug!("system telemetry to {shown} failed: {error}");
@@ -932,6 +947,16 @@ fn otlp_export_loop(sampler: &sampler::Sampler, push: &Push) {
             }
         }
     }
+}
+
+/// The bearer token in `headers`, if one is there.
+#[cfg(all(feature = "cli", feature = "remote-backends"))]
+fn bearer(headers: &[(String, String)]) -> Option<String> {
+    headers.iter().find_map(|(name, value)| {
+        name.eq_ignore_ascii_case("authorization")
+            .then(|| value.strip_prefix("Bearer ").map(str::to_string))
+            .flatten()
+    })
 }
 
 /// When the Prometheus route was last read. Shared between the connections, which
@@ -1228,6 +1253,24 @@ fn status_text(code: u16) -> &'static str {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[cfg(all(feature = "cli", feature = "remote-backends"))]
+    #[test]
+    fn the_token_reported_as_refused_is_the_one_sent() {
+        let headers = vec![
+            ("Content-Type".to_string(), "application/json".to_string()),
+            (
+                "authorization".to_string(),
+                "Bearer nrvs_otlp_abc".to_string(),
+            ),
+        ];
+        assert_eq!(bearer(&headers).as_deref(), Some("nrvs_otlp_abc"));
+        assert_eq!(bearer(&[]), None);
+        assert_eq!(
+            bearer(&[("Authorization".to_string(), "Basic xyz".to_string())]),
+            None
+        );
+    }
 
     #[cfg(feature = "cli")]
     #[test]

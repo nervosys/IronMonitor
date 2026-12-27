@@ -2373,8 +2373,14 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bd08bf77ae72a2193c437628f768c562eabd00af4b2da36cf7399ba9c7482565"
 dependencies = [
- "ic-core",
+ "ic-core 0.11.0",
 ]
+
+[[package]]
+name = "ic-core"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4b9ba47728c2f677bbfbf69da48a63bdbaa4c3d3b899c98913ad4fc9b97956d8"
 
 [[package]]
 name = "ic-core"
@@ -2389,8 +2395,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8837ea35ce4789d3c6c4930052d4cdf6bcb0cb308c8f8dadd98e0e07f4237140"
 dependencies = [
  "ic-cipher",
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
  "ic-mac",
 ]
 
@@ -2400,8 +2406,8 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b4e6e6471918997652d10242671191efe3eb1aa7d0b4a5afde5c34f80459c065"
 dependencies = [
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
  "ic-mac",
 ]
 
@@ -2412,11 +2418,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3afe7a9458de3fd2e1b72c37a402b55419a1a314e6e641cae0ebc14c4f3072f2"
 dependencies = [
  "ic-cipher",
- "ic-core",
+ "ic-core 0.11.0",
  "ic-drbg",
  "ic-ec",
  "ic-frodokem",
- "ic-hash",
+ "ic-hash 0.11.0",
  "ic-hpke",
  "ic-kdf",
  "ic-lms",
@@ -2439,8 +2445,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da8a38207a0c42a554264cbd57b992f3496d6ce035b9e24477d12b838b2b16a9"
 dependencies = [
  "ic-cipher",
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
+]
+
+[[package]]
+name = "ic-hash"
+version = "0.10.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "196a21d9683319ee6cb9376c214e9baf303cf4ae1c895180e2259aa6fcb73e60"
+dependencies = [
+ "ic-core 0.10.2",
 ]
 
 [[package]]
@@ -2449,7 +2464,7 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "2880c2448152fb23d3797c5ea0dc08957964fbf2e3828286e1d701353b8bebda"
 dependencies = [
- "ic-core",
+ "ic-core 0.11.0",
 ]
 
 [[package]]
@@ -2459,10 +2474,10 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "bbd3bcf0f71f4bcc9244d7610dd460d4424b91a13dbb839c6d6e39346c1d43ef"
 dependencies = [
  "ic-cipher",
- "ic-core",
+ "ic-core 0.11.0",
  "ic-ec",
  "ic-frodokem",
- "ic-hash",
+ "ic-hash 0.11.0",
  "ic-kdf",
  "ic-mac",
  "ic-mlkem",
@@ -2475,8 +2490,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ada2b4753093308e9bd7f73e07bd33f7e64586836700f3deb5af6398e1697a29"
 dependencies = [
  "ic-cipher",
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
  "ic-mac",
 ]
 
@@ -2486,8 +2501,8 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5f94c3133f6cdc5af174786d8feaf9c98965297a6961a36e8039e9e634a4b8fa"
 dependencies = [
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
 ]
 
 [[package]]
@@ -2497,8 +2512,8 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "517fb2893badc7ba833c82f355b61009cc89d3b4b67d7de04a6b292999b08c95"
 dependencies = [
  "ic-cipher",
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
 ]
 
 [[package]]
@@ -2507,8 +2522,8 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "941cbce03ed1a33cfba21bc979e9c5a586fb65aef142f9cdd6a8a88c6c600271"
 dependencies = [
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
 ]
 
 [[package]]
@@ -2517,8 +2532,8 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7da981153565ee830d606389f92d84d45983355d91de632d258f4182f95d0ebd"
 dependencies = [
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
 ]
 
 [[package]]
@@ -2527,7 +2542,7 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "5dd7ed49ed2f5fb6c18b98e4076fb589a257503e756a7604c0a211524580f98e"
 dependencies = [
- "ic-core",
+ "ic-core 0.11.0",
 ]
 
 [[package]]
@@ -2537,7 +2552,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "fe6a531ca105d685a05fa856fb10596ec3f7c66657ddcc9f5aa12b5476e0d5f8"
 dependencies = [
  "ic-cipher",
- "ic-core",
+ "ic-core 0.11.0",
  "ic-kdf",
  "ic-mac",
 ]
@@ -2549,9 +2564,9 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "abd8ef18496e3b8cf3a076a8e419ca91a2bfbcb195ab215e1586239d5326a516"
 dependencies = [
  "ic-cipher",
- "ic-core",
+ "ic-core 0.11.0",
  "ic-ec",
- "ic-hash",
+ "ic-hash 0.11.0",
  "ic-hpke",
  "ic-kdf",
  "ic-mac",
@@ -2565,9 +2580,9 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0d9d83a922db7418cb45d0f9a531da016f085aacc55ccc2755d208de1be01e39"
 dependencies = [
- "ic-core",
+ "ic-core 0.11.0",
  "ic-drbg",
- "ic-hash",
+ "ic-hash 0.11.0",
  "ic-mac",
 ]
 
@@ -2578,11 +2593,11 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "eb4612f094e122ddc14cceb3bbef2d23f68ec7efc7e1fcc166db9f25ae778e58"
 dependencies = [
  "ic-cipher",
- "ic-core",
+ "ic-core 0.11.0",
  "ic-drbg",
  "ic-ec",
  "ic-fips",
- "ic-hash",
+ "ic-hash 0.11.0",
  "ic-mac",
  "ic-mlkem",
  "ic-pkix",
@@ -2596,9 +2611,9 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b90d926a8f52127d23715747e23e44179fe4873e986c2f8a254adaad681e8786"
 dependencies = [
- "ic-core",
+ "ic-core 0.11.0",
  "ic-ec",
- "ic-hash",
+ "ic-hash 0.11.0",
  "ic-lms",
  "ic-mldsa",
  "ic-pkix",
@@ -2612,8 +2627,8 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "92a8a0d6e6ffa4f43460a81313b7c055af4cf5a8dfa6f9a6f1216cb43d68355e"
 dependencies = [
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
  "ic-mac",
 ]
 
@@ -2623,8 +2638,8 @@ version = "0.11.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "91e8eb69b87f2b23ec6d135ca6b44b0c5cbdb0970a9d889c77e323ab64937c9d"
 dependencies = [
- "ic-core",
- "ic-hash",
+ "ic-core 0.11.0",
+ "ic-hash 0.11.0",
 ]
 
 [[package]]
@@ -2915,11 +2930,12 @@ dependencies = [
  "futures",
  "hex",
  "hostname",
- "ic-core",
+ "ic-core 0.11.0",
  "ic-drbg",
- "ic-hash",
+ "ic-hash 0.11.0",
  "ic-rustls",
  "iceberg",
+ "irontelemetry",
  "libc",
  "log",
  "lru",
@@ -2941,6 +2957,18 @@ dependencies = [
  "windows 0.58.0",
  "winreg",
  "wmi",
+]
+
+[[package]]
+name = "irontelemetry"
+version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "14b4b89c6e28285ec2a1fe2eaaa1918300f42b172a407548390361a52669c5f9"
+dependencies = [
+ "ic-core 0.10.2",
+ "ic-hash 0.10.2",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

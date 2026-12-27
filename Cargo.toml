@@ -167,6 +167,9 @@ webpki-roots = { version = "1", optional = true }
 # The fleet-store host identifier's sixteen random bytes: IronCrypto's DRBG,
 # seeded from the operating system.
 ic-drbg = { version = "0.11.0", optional = true }
+# Registration and the install token for the `/v1/metrics` push, shared with the
+# other NERVOSYS apps. No transport of its own: IronMonitor hands it reqwest.
+irontelemetry = { version = "0.2.0", default-features = false, optional = true }
 
 # Logging
 env_logger = { version = "0.11", optional = true }
@@ -338,7 +341,7 @@ gui = [
 ]
 
 # Remote AI backend support (OpenAI, Anthropic, Ollama, etc.)
-remote-backends = ["reqwest", "ic-rustls", "rustls", "webpki-roots"]
+remote-backends = ["reqwest", "ic-rustls", "rustls", "webpki-roots", "dep:irontelemetry"]
 
 # Fleet-scale metric store on Apache Iceberg.
 #
