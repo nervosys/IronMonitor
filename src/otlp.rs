@@ -444,6 +444,7 @@ fn ucum(unit: Option<Unit>) -> &'static str {
         Some(Unit::Milliwatts) => "mW",
         Some(Unit::Millijoules) => "mJ",
         Some(Unit::Volts) => "V",
+        Some(Unit::Amperes) => "A",
         Some(Unit::Rpm) => "{rotation}/min",
         Some(Unit::Seconds) => "s",
         Some(Unit::Hours) => "h",

@@ -285,7 +285,7 @@ impl MetricWindow {
     /// Mean of the window, or `None` when it holds no samples. `mean()` returns
     /// 0.0 for an empty window, which is a value, not a reading.
     fn known_mean(&self) -> Option<f64> {
-        (!self.values.is_empty()).then(|| self.sum / self.values.len() as f64)
+        (!self.values.is_empty()).then_some(self.sum / self.values.len() as f64)
     }
 
     fn std_dev(&self) -> f64 {

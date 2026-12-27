@@ -802,6 +802,14 @@ fn refresh_loop(shared: Arc<Mutex<AgentsState>>, stop: Receiver<()>) {
     let mut next_scan = Instant::now();
     let mut next_import = Some(resume_at(cache.next_at));
     loop {
+        // The scan comes first: it does not need `ironobs`, and probing runs that program,
+        // which on a busy machine kept the recordings off the screen for seconds.
+        if Instant::now() >= next_scan {
+            let scan = scan_with(&dir, UNBOUNDED, &mut cache);
+            let _ = cache::save(&dir, &cache);
+            lock(&shared).scan = Some(scan);
+            next_scan = Instant::now() + SCAN_EVERY;
+        }
         let now_found = locate();
         if now_found != found {
             found = now_found;
@@ -810,12 +818,7 @@ fn refresh_loop(shared: Arc<Mutex<AgentsState>>, stop: Receiver<()>) {
                 .as_ref()
                 .filter(|b| b.probed)
                 .map(Ironobs::to_cached);
-        }
-        if Instant::now() >= next_scan {
-            let scan = scan_with(&dir, UNBOUNDED, &mut cache);
             let _ = cache::save(&dir, &cache);
-            lock(&shared).scan = Some(scan);
-            next_scan = Instant::now() + SCAN_EVERY;
         }
         {
             let held_elsewhere = matches!(lock_state(&dir), LockState::HeldSince(_));

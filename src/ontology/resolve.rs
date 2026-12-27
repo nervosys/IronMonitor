@@ -203,6 +203,13 @@ fn run_readers(out: &mut Vec<Reading>, scope: &Scope) {
     run(scope, Tier::Live, &["network"], out, resolve_network);
     run(scope, Tier::Live, &["process"], out, resolve_process);
     run(scope, Tier::Live, &["thermal"], out, resolve_thermal);
+    run(
+        scope,
+        Tier::Live,
+        &["sensors"],
+        out,
+        super::live_sensors::resolve,
+    );
     run(scope, Tier::Live, &["power"], out, resolve_power);
     run(scope, Tier::Live, &["power"], out, resolve_rapl);
     run(scope, Tier::Live, &["board"], out, resolve_sensors);
@@ -366,12 +373,6 @@ pub fn sample_segment(segment: &str) -> Vec<Reading> {
         .collect()
 }
 
-/// The rows of `segment` that one tier's readers emit, range-checked and in id order.
-///
-/// Together with [`absence_rows`] this splits [`sample_segment`] so the two tiers can be
-/// read at different rates. A live pass keeps the segments its readers consume, since
-/// `resolve_inference` joins engines to the GPU rows of a live reader. Nothing reads an
-/// inventory row from the pass output, so an inventory pass needs only its own segment.
 /// Whether a segment's readers touch none of the shared mutable static state the reader
 /// lock guards (`PREV_CPU_COUNTERS`, PDH and WMI handles), and so can be sampled without
 /// taking that lock, concurrently with a segment that does.
@@ -380,12 +381,18 @@ pub fn sample_segment(segment: &str) -> Vec<Reading> {
 /// it to decide which lane a segment runs on, so the lane a segment samples on and whether
 /// it takes the lock can never disagree. Only segments whose readers do pure network or
 /// file I/O qualify: `inference` polls engine endpoints over HTTP and `agents` reads
-/// recording files. Everything else reads hardware through the shared state and must
-/// serialise.
+/// recording files, and `sensors` reads hwmon files and OS-owned USB HID input
+/// handles. Everything else reads hardware through the shared state and must serialise.
 pub fn segment_is_independent(segment: &str) -> bool {
-    matches!(segment, "inference" | "agents")
+    matches!(segment, "inference" | "agents" | "sensors")
 }
 
+/// The rows of `segment` that one tier's readers emit, range-checked and in id order.
+///
+/// Together with [`absence_rows`] this splits [`sample_segment`] so the two tiers can be
+/// read at different rates. A live pass keeps the segments its rows are derived from.
+/// Nothing reads an inventory row from the pass output, so an inventory pass needs only
+/// its own segment.
 pub fn sample_tier(segment: &str, tier: Tier) -> Vec<Reading> {
     let ontology = ontology();
     let mut segments = std::collections::BTreeSet::new();
@@ -401,10 +408,8 @@ pub fn sample_tier(segment: &str, tier: Tier) -> Vec<Reading> {
         close_over_consumes(&mut segments);
     }
     // The independent segments take no shared state, so they skip the reader lock and can
-    // sample while a hardware segment holds it. A live `inference` pass pulls in GPU rows
-    // (see above), which are shared-state readers — but those rows are dropped by the
-    // `retain` below, and reading them without the lock races the collector, so only a
-    // segment whose whole closure is independent may skip it.
+    // sample while a hardware segment holds it. A pass that also pulls in a shared-state
+    // segment would race the collector, so the whole closure must be independent.
     let independent = tier == Tier::Live && segments.iter().all(|s| segment_is_independent(s));
     let _pass = (!independent).then(crate::pipeline::reader_pass);
     let mut out = Vec::new();
@@ -2555,6 +2560,13 @@ pub fn redact_identifiers(readings: &mut [Reading]) -> usize {
 
 // ── Agents ───────────────────────────────────────────────────────────────────
 
+/// Whether the scan supports saying there are no recordings. A scan cut short by its
+/// deadline does not, even when it read nothing: the files it never reached may be
+/// recordings, and `agents.recordings.<truncated>` reports them.
+fn claims_no_recordings(scan: &crate::agents::Scan) -> bool {
+    scan.is_complete() && scan.recordings() == 0
+}
+
 /// Agent recordings: what IronObserver wrote, read from disk, metadata only.
 ///
 /// A one-shot read never runs an import and never calls a remote. It reads the scan
@@ -2582,7 +2594,7 @@ fn resolve_agents(out: &mut Vec<Reading>) {
     let whole = scan.is_complete() && recordings > 0;
     let counted = |n: usize| whole.then(|| json!(n));
 
-    if !scan.dir_exists || scan.files == 0 {
+    if claims_no_recordings(&scan) {
         out.push(Reading::unavailable(
             "agents.recordings.<none>",
             None,
@@ -2691,7 +2703,11 @@ fn resolve_agents(out: &mut Vec<Reading>) {
         "agents.import.last_written",
         scan.newest_written.map(|t| json!(t.to_rfc3339())),
         Some(Unit::Text),
-        "no recording file has been written yet",
+        if scan.is_complete() {
+            "no recording file has been written yet"
+        } else {
+            "the read stopped before any recording file's time was read"
+        },
     );
 
     push_opt(
@@ -3655,25 +3671,74 @@ fn not_configured(what: &str, reason: &Option<String>) -> String {
 /// publishing them here (rather than having inference pull the gpu readers into its own
 /// pass) lets inference sample on the independent lane. The index is IronMonitor's merged
 /// index across every backend, never a single backend's device number, so it stays correct
-/// on a machine with GPUs from more than one vendor. Empty until the gpu segment has been
-/// sampled once; a match against an empty snapshot reports the engine GPU unmatched, as a
-/// missing identifier did before.
-static GPU_IDENTITY: std::sync::Mutex<Vec<crate::inference::ironworks::MonitorGpu>> =
-    std::sync::Mutex::new(Vec::new());
+/// on a machine with GPUs from more than one vendor. `None` until something has enumerated
+/// the adapters; see [`cached_gpu_identity`].
+static GPU_IDENTITY: GpuIdentityCache = std::sync::Mutex::new(None);
+
+type GpuIdentityCache = std::sync::Mutex<Option<Vec<crate::inference::ironworks::MonitorGpu>>>;
 
 /// Publish the GPU identifiers for inference to match against. Called by [`resolve_gpu`]
 /// with the identifiers of the adapters it just enumerated, replacing the previous set.
 fn publish_gpu_identity(identities: Vec<crate::inference::ironworks::MonitorGpu>) {
-    *GPU_IDENTITY.lock().unwrap_or_else(|e| e.into_inner()) = identities;
+    *GPU_IDENTITY.lock().unwrap_or_else(|e| e.into_inner()) = Some(identities);
 }
 
 /// IronMonitor's GPU identifiers as last published by [`resolve_gpu`]. A brief lock, not the
 /// reader lock, so inference reads it without serialising against a hardware pass.
+///
+/// Nothing guarantees the gpu readers have run: `ironmon get inference...` never runs them,
+/// and the HTTP server samples only the segments a client asks for. So the first caller to
+/// find the cache unfilled enumerates the adapters itself. That reads static identity only,
+/// none of the differenced counters the reader lock guards, and happens only once an engine
+/// has listed a GPU to match.
 fn cached_gpu_identity() -> Vec<crate::inference::ironworks::MonitorGpu> {
-    GPU_IDENTITY
+    identity_or_load(&GPU_IDENTITY, || {
+        let collection = crate::gpu::GpuCollection::auto_detect().ok()?;
+        Some(
+            collection
+                .gpus()
+                .iter()
+                .enumerate()
+                .filter_map(|(index, gpu)| {
+                    let info = gpu.static_info().ok()?;
+                    monitor_gpu(index, info.pci_bus_id, info.uuid)
+                })
+                .collect(),
+        )
+    })
+}
+
+/// The cached identifiers, filling an unfilled cache from `load`. A failed load is not
+/// cached, so a driver that was not ready is asked again.
+fn identity_or_load(
+    cache: &GpuIdentityCache,
+    load: impl FnOnce() -> Option<Vec<crate::inference::ironworks::MonitorGpu>>,
+) -> Vec<crate::inference::ironworks::MonitorGpu> {
+    if let Some(known) = &*cache.lock().unwrap_or_else(|e| e.into_inner()) {
+        return known.clone();
+    }
+    // Loaded without the lock, so a slow driver does not block a gpu pass publishing.
+    let Some(loaded) = load() else {
+        return Vec::new();
+    };
+    cache
         .lock()
         .unwrap_or_else(|e| e.into_inner())
+        .get_or_insert(loaded)
         .clone()
+}
+
+/// One adapter's identifiers, or `None` when it has nothing to match on.
+fn monitor_gpu(
+    index: usize,
+    pci_bus_id: Option<String>,
+    uuid: Option<String>,
+) -> Option<crate::inference::ironworks::MonitorGpu> {
+    (pci_bus_id.is_some() || uuid.is_some()).then_some(crate::inference::ironworks::MonitorGpu {
+        index,
+        pci_bus_id,
+        uuid,
+    })
 }
 
 /// The identifiers of the adapters `resolve_gpu` enumerated, by merged `gpu.{n}` index.
@@ -3685,7 +3750,6 @@ fn gpu_identities(
     gpus: &[Result<crate::gpu::GpuInfo, crate::Error>],
     monitor: &crate::UnifiedMonitor,
 ) -> Vec<crate::inference::ironworks::MonitorGpu> {
-    use crate::inference::ironworks::MonitorGpu;
     gpus.iter()
         .enumerate()
         .filter_map(|(index, gpu)| {
@@ -3696,14 +3760,7 @@ fn gpu_identities(
                     (info.pci_bus_id, info.uuid)
                 }
             };
-            if pci_bus_id.is_none() && uuid.is_none() {
-                return None;
-            }
-            Some(MonitorGpu {
-                index,
-                pci_bus_id,
-                uuid,
-            })
+            monitor_gpu(index, pci_bus_id, uuid)
         })
         .collect()
 }
@@ -6405,6 +6462,35 @@ mod inference_resolve_tests {
         assert_eq!(out.len(), 1, "only the absence row is emitted: {out:?}");
     }
 
+    /// A read that stopped before its first file must not report that there are none.
+    #[test]
+    fn a_truncated_scan_does_not_claim_there_are_no_recordings() {
+        let mut scan = crate::agents::Scan::empty(std::path::Path::new("recordings"));
+        assert!(claims_no_recordings(&scan));
+        scan.dir_exists = true;
+        assert!(claims_no_recordings(&scan));
+        scan.files_truncated = 11_213;
+        assert!(!claims_no_recordings(&scan));
+    }
+
+    /// A process that never runs the gpu readers still gets identifiers to match against:
+    /// an unfilled cache is loaded once, a failed load is retried, and a published set wins.
+    #[test]
+    fn an_unfilled_gpu_identity_cache_is_loaded_once() {
+        let cache = GpuIdentityCache::new(None);
+        assert!(identity_or_load(&cache, || None).is_empty());
+        let gpu = monitor_gpu(0, Some("0000:01:00.0".into()), None).unwrap();
+        let loaded = identity_or_load(&cache, || Some(vec![gpu.clone()]));
+        assert_eq!(
+            loaded,
+            vec![gpu.clone()],
+            "a failed load must not be cached"
+        );
+        let again = identity_or_load(&cache, || panic!("a filled cache must not reload"));
+        assert_eq!(again, vec![gpu]);
+        assert!(monitor_gpu(0, None, None).is_none());
+    }
+
     /// The gpu readers publish their identifiers and inference reads them back by their
     /// merged index, so an engine's GPU can be matched to the right `gpu.{n}` without the
     /// gpu readers running in the inference pass.
@@ -6585,8 +6671,8 @@ mod scoped_get_tests {
         }
     }
 
-    /// An inference engine's GPUs are matched against the `gpu.{n}` readings, so an
-    /// inference id needs the GPU readers too.
+    /// An inference engine's GPUs are matched against cached identifiers, so an inference
+    /// id does not need the GPU readers.
     #[test]
     fn inference_ids_do_not_need_the_gpu_readers() {
         let ontology = Ontology::build();

@@ -256,7 +256,7 @@ impl GpuMemory {
             total: Some(total),
             used: Some(used),
             free: Some(total.saturating_sub(used)),
-            utilization: (total > 0).then(|| ((used as f64 / total as f64) * 100.0) as u8),
+            utilization: (total > 0).then_some(((used as f64 / total as f64) * 100.0) as u8),
         }
     }
 }

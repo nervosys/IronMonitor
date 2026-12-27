@@ -1695,7 +1695,8 @@ mod linux {
         // average over yet; the next sample's delta gives its figure. This
         // floored the age at one second, understating a new process's usage.
         let proc_uptime = seconds_since_boot - (starttime as f64 / clk_tck as f64);
-        let cpu_percent = (proc_uptime > 0.0).then(|| ((total_time / proc_uptime) * 100.0) as f32);
+        let cpu_percent =
+            (proc_uptime > 0.0).then_some(((total_time / proc_uptime) * 100.0) as f32);
 
         // Cumulative CPU time in microseconds for delta-based calculation
         let cpu_time_us = total_ticks * 1_000_000 / clk_tck;
@@ -2019,7 +2020,7 @@ mod windows_impl {
         let now_100ns = (now_ft.dwHighDateTime as u64) << 32 | (now_ft.dwLowDateTime as u64);
         let uptime_secs = now_100ns.saturating_sub(creation_100ns) as f64 / 10_000_000.0;
         let pct = (uptime_secs > 0.0)
-            .then(|| ((cpu_us as f64 / 1_000_000.0 / uptime_secs) * 100.0) as f32);
+            .then_some(((cpu_us as f64 / 1_000_000.0 / uptime_secs) * 100.0) as f32);
         (pct, Some(start_unix))
     }
 
