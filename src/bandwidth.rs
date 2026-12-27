@@ -239,10 +239,10 @@ pub fn bandwidth_test(host: &str, port: u16, config: &BandwidthConfig) -> Result
     // Calculate bandwidth. A zero-length test has no rate, so the rate is
     // `None` rather than 0.0.
     let bits_transferred = total_bytes * 8;
-    let bandwidth_bps = (duration_secs > 0.0).then(|| bits_transferred as f64 / duration_secs);
+    let bandwidth_bps = (duration_secs > 0.0).then_some(bits_transferred as f64 / duration_secs);
     let bandwidth_mbps = bandwidth_bps.map(|bps| bps / 1_000_000.0);
     let bandwidth_mbytes =
-        (duration_secs > 0.0).then(|| total_bytes as f64 / duration_secs / 1_000_000.0);
+        (duration_secs > 0.0).then_some(total_bytes as f64 / duration_secs / 1_000_000.0);
 
     Ok(BandwidthResult {
         host: host.to_string(),
@@ -388,7 +388,7 @@ pub fn memory_bandwidth_test(duration: Duration) -> MemoryBandwidthResult {
                                                            // `0.0` GB/s in that case, indistinguishable from a real stall, so the rate is
                                                            // `None` instead.
     let bandwidth_gbps = (duration_secs > 0.0 && iterations > 0)
-        .then(|| (total_bytes as f64 / duration_secs) / 1_000_000_000.0);
+        .then_some((total_bytes as f64 / duration_secs) / 1_000_000_000.0);
 
     MemoryBandwidthResult {
         duration_secs,

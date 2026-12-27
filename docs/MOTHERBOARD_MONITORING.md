@@ -331,10 +331,9 @@ for sensor in sensors {
    - `Win32_PnPSignedDriver` - Driver versions
    - `MSAcpi_ThermalZoneTemperature` - ACPI temperatures
 
-2. **LibreHardwareMonitor Integration:**
-   - COM interop or embedded library
-   - Detailed sensor readings (temps, voltages, fans)
-   - Support for various sensor chips
+2. **Native USB cooling sensors**
+   - HID input reports from supported ARCTIC and Aquacomputer controllers
+   - Temperature, RPM, duty, voltage, current, and power according to the model
 
 **Challenges:**
 - WMI sensors limited compared to Linux hwmon
@@ -553,12 +552,44 @@ Expected output shows:
 - Full implementation will require IOKit/SMC integration
 - Consider using iStat Menus or similar tools for now
 
+## Extended hardware sensors
+
+The `sensors` domain exposes individual channels alongside the existing `cpu`,
+`gpu`, `disk`, `network`, `board`, and `thermal` summaries. For each channel it
+reports a typed value, the sensor label, the device label, and the source.
+
+| Source | Coverage |
+|---|---|
+| Linux hwmon | Driver-exposed temperatures, voltages, current, power, energy, fan RPM, PWM duty, humidity, and frequency |
+| ARCTIC Fan Controller | Ten RPM and PWM duty channels over HID on Windows and Linux |
+| Aquacomputer D5 Next | Coolant temperature, rail voltages, and pump and fan RPM, duty, voltage, current, and power over HID |
+| Aquacomputer QUADRO and OCTO | Four temperature probes plus four or eight RPM, voltage, current, and power channels over HID |
+
+The USB readers use the OS HID interface on Windows and Linux. On Linux,
+IronMonitor uses the kernel hwmon channels when the controller has an hwmon
+driver and uses the device's `hidraw` node otherwise.
+
+```bash
+ironmon describe --domain sensors --format json
+ironmon snapshot --domain sensors --format json
+```
+
+Use a concrete ID returned by the snapshot with `ironmon get`. Channels are numbered
+in a fixed order, so an ID holds until a device is added or removed. The same rows are
+available from `ironmon serve` at `/api/v1/snapshot?domain=sensors`. When a
+device omits a sample or its HID interface cannot be read, IronMonitor reports
+the affected channels as unavailable. The USB readers are read-only. Generic
+Windows motherboard Super I/O and embedded-controller coverage needs a separate
+native backend.
+
+[ARCTIC HID format](https://github.com/LibreHardwareMonitor/LibreHardwareMonitor/blob/master/LibreHardwareMonitorLib/Hardware/Controller/Arctic/README.MD)
+· [Aquacomputer HID layouts](https://github.com/torvalds/linux/blob/master/drivers/hwmon/aquacomputer_d5next.c)
+· [Linux hwmon ABI](https://docs.kernel.org/hwmon/sysfs-interface.html)
+
 ## Future Enhancements
 
-1. **LibreHardwareMonitor Integration (Windows)**
-   - Embedded library or COM interop
-   - Access to detailed sensor data
-   - Fan control support
+1. **Windows fan control**
+   - Board-specific fan control through a verified provider
 
 2. **IOKit SMC Integration (macOS)**
    - Direct SMC key reading

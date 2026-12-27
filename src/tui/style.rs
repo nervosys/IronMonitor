@@ -34,15 +34,15 @@ pub struct Palette {
 }
 
 impl Palette {
-    /// The IronMonitor look: green on the terminal's own background.
+    /// The IronMonitor look on the terminal's own background.
     pub const DEFAULT: Palette = Palette {
-        accent: Color::Rgb(46, 204, 145),
-        ok: Color::Rgb(46, 204, 145),
+        accent: Color::Rgb(0, 255, 255),
+        ok: Color::Rgb(57, 255, 20),
         careful: Color::Rgb(90, 190, 220),
         warm: Color::Rgb(240, 190, 80),
         hot: Color::Rgb(235, 95, 95),
-        dim: Color::Rgb(110, 118, 129),
-        track: Color::Rgb(45, 50, 58),
+        dim: Color::Rgb(132, 148, 172),
+        track: Color::Rgb(20, 29, 43),
         detail: Color::Gray,
     };
 }

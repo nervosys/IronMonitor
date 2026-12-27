@@ -67,6 +67,7 @@ pub fn qudt_unit(unit: Unit) -> Option<&'static str> {
         Unit::Milliwatts => "MilliW",
         Unit::Millijoules => "MilliJ",
         Unit::Volts => "V",
+        Unit::Amperes => "A",
         Unit::Rpm => "REV-PER-MIN",
         Unit::Seconds => "SEC",
         Unit::Hours => "HR",

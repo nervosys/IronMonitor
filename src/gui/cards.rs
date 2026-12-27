@@ -81,14 +81,15 @@ pub fn section<R>(
 pub fn frame(ctx: &egui::Context) -> egui::Frame {
     let dark = ctx.style().visuals.dark_mode;
     let frame = egui::Frame::new()
-        .fill(surface(ctx))
         .corner_radius(CornerRadius::same(RADIUS))
         .inner_margin(Margin::same(MARGIN));
     if theme::neon(ctx) {
-        // Cyber: a crisp neon edge on near-black, with no glow or shadow.
-        return frame.stroke(Stroke::new(1.0_f32, neon_edge()));
+        // Cyber: flat on the panel, with no visible box. The edge is drawn in the panel's
+        // own colour so a section still has an extent the geometry tests can measure.
+        return frame.stroke(Stroke::new(1.0_f32, ctx.style().visuals.panel_fill));
     }
     frame
+        .fill(surface(ctx))
         .stroke(Stroke::new(1.0_f32, hairline(ctx)))
         .shadow(Shadow {
             offset: [0, 2],
@@ -96,12 +97,6 @@ pub fn frame(ctx: &egui::Context) -> egui::Frame {
             spread: 0,
             color: Color32::from_black_alpha(if dark { 60 } else { 18 }),
         })
-}
-
-/// A card's edge under Cyber: cyan, bright enough to read as lit, dim enough
-/// that a grid of cards does not shout over the figures inside them.
-fn neon_edge() -> Color32 {
-    Color32::from_rgba_unmultiplied(0, 255, 255, 48)
 }
 
 /// A rounded card filling the available width.

@@ -664,6 +664,8 @@ mod tests {
             std::thread::sleep(Duration::from_millis(10));
         }
         assert!(!sampler.status().running, "idle period has elapsed");
+        // A pass that began before the idle period ended may still be finishing.
+        std::thread::sleep(Duration::from_millis(400));
         let settled = sampler.passes();
         std::thread::sleep(Duration::from_millis(400));
         assert_eq!(

@@ -1414,7 +1414,7 @@ impl AiDataApi {
             // `"online": true` was a literal on every core. Nothing on this
             // platform reads core state, so the field is `null` (unknown)
             // rather than an assertion that each core is up.
-            let ncpu = num_cpus::get();
+            let ncpu = std::thread::available_parallelism().map_or(1, usize::from);
             let cores: Vec<_> = (0..ncpu)
                 .map(|i| {
                     json!({
