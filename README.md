@@ -501,7 +501,7 @@ As a library, where the GUI and CLI stacks are usually unwanted:
 
 ```toml
 [dependencies]
-ironmonitor = { version = "7.0", default-features = false, features = ["cpu", "io", "network"] }
+ironmonitor = { version = "8.0", default-features = false, features = ["cpu", "io", "network"] }
 ```
 
 Both the Cargo package and Rust library are named `ironmonitor`. Update any
