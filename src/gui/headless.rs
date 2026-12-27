@@ -595,10 +595,11 @@ mod app_tab_tests {
                 collect_shape_text_rects(&clipped.shape, &mut labels);
             }
             assert!(labels.iter().any(|(text, _)| text.contains('@')));
-            assert!(labels.iter().any(|(text, _)| text.ends_with(" AI")));
+            assert!(labels.iter().any(|(text, _)| text == "IronMonitor"));
+            assert!(labels.iter().any(|(text, _)| text == "AI"));
             let settings = labels
                 .iter()
-                .find(|(text, _)| text == "⚙")
+                .find(|(text, _)| text == "Settings")
                 .expect("Settings control");
             assert!(
                 settings.1.max.x > width - 40.0,

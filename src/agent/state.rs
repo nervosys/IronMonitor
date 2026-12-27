@@ -376,7 +376,7 @@ impl SystemState {
             return Some(CpuState {
                 name: identity.model_name.clone(),
                 cores: identity.physical_cores,
-                threads: num_cpus::get(),
+                threads: std::thread::available_parallelism().map_or(1, usize::from),
                 utilization: None,
                 temperature_c: None,
                 frequency_mhz: None,

@@ -37,7 +37,6 @@ authors = ["nervosys"]
 license = "AGPL-3.0-or-later"
 description = "IronMonitor: hardware monitoring for CPUs, GPUs, NPUs, memory, I/O and network silicon on Linux, Windows and macOS, which reports what it cannot read as well as what it can"
 repository = "https://github.com/nervosys/IronMonitor"
-homepage = "https://github.com/nervosys/IronMonitor"
 documentation = "https://docs.rs/ironmonitor"
 readme = "README.md"
 keywords = ["silicon", "monitor", "gpu", "cpu", "hardware"]
@@ -83,15 +82,13 @@ name = "ironmon"
 path = "src/bin/main.rs"
 required-features = ["cli"]
 
-# AI Monitor (amon) - dedicated AI agent interface
-# `imon` is the short name for the same tool: one binary, two names, so
-# `ironmon snapshot` and `imon snapshot` are the same command. Cargo builds it
-# from the same source rather than a shim, which keeps them from drifting.
+# `imon` compiles the same CLI source through its own Cargo entry point.
 [[bin]]
 name = "imon"
-path = "src/bin/main.rs"
+path = "src/bin/imon.rs"
 required-features = ["cli"]
 
+# AI Monitor (amon) - dedicated AI agent interface
 [[bin]]
 name = "amon"
 path = "src/bin/amon.rs"
@@ -127,7 +124,6 @@ ratatui = { version = "0.30", optional = true, default-features = false, feature
 crossterm = { version = "0.29", optional = true }
 tokio = { version = "1.41", features = ["full"], optional = true }
 hostname = { version = "0.4", optional = true }
-num_cpus = { version = "1.16", optional = true }
 ctrlc = { version = "3.4", optional = true }
 
 # Optional dependencies for the GUI
@@ -145,6 +141,7 @@ eframe = { version = "0.33", optional = true, default-features = false, features
     "wayland",
 ] }
 egui = { version = "0.33", optional = true }
+dewey = { package = "deweygui", version = "1.0.0", default-features = false, optional = true }
 open = { version = "5.3", optional = true }
 
 # No IronVault dependency. The `vault` feature read a model vault to list models
@@ -233,6 +230,7 @@ windows = { version = "0.58", features = [
     # `Get-PnpDeviceProperty` reads the same data and costs 25 s across 64
     # devices; these calls cost microseconds.
     "Win32_Devices_DeviceAndDriverInstallation",
+    "Win32_Devices_HumanInterfaceDevice",
     "Win32_Devices_Properties",
     # HDR ("advanced colour") state per active display path, from
     # `DisplayConfigGetDeviceInfo`. The Settings toggle has no other reader.
@@ -312,12 +310,12 @@ cli = [
 
     "env_logger",
     "hostname",
-    "num_cpus",
     "ctrlc",
     "remote-backends", # Required for AI backend detection (Ollama, OpenAI, etc.)
 ]
 # GUI features
 gui = [
+    "dep:dewey",
     "eframe",
     "egui",
     "objc2",
@@ -326,7 +324,6 @@ gui = [
     "tokio",
 
     "hostname",
-    "num_cpus",
     "remote-backends", # Required for AI backend detection (Ollama, OpenAI, etc.)
 ]
 

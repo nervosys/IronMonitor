@@ -7,6 +7,44 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A `sensors` domain that reports individual hardware channels, each with its label,
+  device, unit and source. Linux reads every channel the kernel's hwmon drivers
+  expose. Windows and Linux also read ARCTIC Fan Controller and Aquacomputer D5 Next,
+  QUADRO and OCTO controllers over the OS HID interface, read-only. A probe that is
+  not connected or a controller that cannot be opened is reported unavailable with
+  the reason. The USB readers are tested against constructed reports; none has yet
+  been run against a physical controller. `ONTOLOGY_VERSION` is bumped to `1.3`, and
+  an `amperes` unit is added.
+- `ironmon gui --agent` drives the desktop navigation over JSON Lines on stdin and
+  stdout, through the same DeweyGUI widgets the window draws.
+
+### Changed
+
+- The GUI header is drawn with DeweyGUI, and tab labels no longer carry icons. The
+  default Cyber theme's sections lose their outline and fill, and the TUI's default
+  palette moves to match it.
+- `ironmon snapshot --domain <name>` runs only the readers that domain needs. It used
+  to run every reader and discard the rest, which could take tens of seconds on a
+  busy machine.
+
+### Fixed
+
+- An inference engine's GPUs were reported `<unmatched>` by `ironmon get`, and by
+  `ironmon serve` when no client also asked for the `gpu` domain, because nothing had
+  enumerated the GPUs to match against. The first match now enumerates them. Since
+  7.5.0.
+- A snapshot whose read of agent recordings stopped at its deadline before the first
+  file reported `agents.recordings.<none>`, and that no recording had been written
+  yet, on a machine holding thousands. It now reports only the truncation.
+- The Agents tab scans the recordings before it runs `ironobs` to read its version,
+  so on a busy machine the tab no longer waits for that program to show them.
+- The library builds on macOS without the `cli` or `gui` feature. Two readers used
+  `num_cpus`, which only those features enabled; the standard library now supplies
+  the count, and the dependency is gone.
+- The `imon` binary has its own entry point, which clears a Cargo warning.
+
 ## [7.5.0] - 2026-11-30
 
 ### Added

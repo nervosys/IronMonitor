@@ -263,6 +263,23 @@ omission reads as a decision rather than an oversight.
 Exit codes match the TUI's — 0 all passed, 1 an assertion failed, 2 the script did
 not parse — so a caller can treat both surfaces the same way.
 
+### Driving the GUI with DeweyGUI
+
+`ironmon gui --agent` runs the desktop navigation's DeweyGUI widgets headlessly.
+It reads one request envelope per line on stdin and writes one response per line
+on stdout. The initial tab is `inference`; `--tab` selects a different one.
+
+```jsonl
+{"id":"discover","request":{"type":"get_tree"}}
+{"id":"select","request":{"type":"execute_action","agent_id":"gui.tab.memory","action":"click"}}
+{"id":"check","request":{"type":"get_state","agent_id":"gui.tab.memory"}}
+{"id":"done","request":{"type":"quit"}}
+```
+
+The tab's `state.selected` becomes `true`. `gui.settings` exposes `state.expanded`
+and the same `click` action the desktop handles. Use `--frame` and `--script`
+for checks against tab content.
+
 ## Vocabulary is shared
 
 The three surfaces agree on names. A domain is spelled one way everywhere, and a

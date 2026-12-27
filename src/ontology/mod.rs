@@ -27,6 +27,7 @@
 //! can refuse to reason about a specification constant as though it were a sample.
 
 mod extended;
+mod live_sensors;
 pub mod resolve;
 
 pub mod capability;
@@ -37,7 +38,7 @@ use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
 /// Ontology format version. Bump the major on any breaking id or field change.
-pub const ONTOLOGY_VERSION: &str = "1.2";
+pub const ONTOLOGY_VERSION: &str = "1.3";
 
 /// Where a value came from.
 ///
@@ -94,6 +95,7 @@ pub enum Unit {
     /// Energy, as NVML counts it.
     Millijoules,
     Volts,
+    Amperes,
     Rpm,
     Seconds,
     Hours,
@@ -126,6 +128,7 @@ impl Unit {
             Self::Milliwatts => "milliwatts",
             Self::Millijoules => "millijoules",
             Self::Volts => "volts",
+            Self::Amperes => "amperes",
             Self::Rpm => "rpm",
             Self::Seconds => "seconds",
             Self::Hours => "hours",
@@ -145,7 +148,10 @@ impl Unit {
     /// Used by [`Entity::validate_range`] so a consumer can reject impossible
     /// readings without hardcoding per-field knowledge.
     pub fn allows_negative(self) -> bool {
-        matches!(self, Self::Celsius | Self::Volts | Self::Dbm)
+        matches!(
+            self,
+            Self::Celsius | Self::Volts | Self::Amperes | Self::Dbm
+        )
     }
 }
 
@@ -194,6 +200,7 @@ pub enum Domain {
     Network,
     Power,
     Thermal,
+    Sensors,
     Process,
     System,
     Board,
@@ -213,6 +220,7 @@ impl Domain {
         Domain::Network,
         Domain::Power,
         Domain::Thermal,
+        Domain::Sensors,
         Domain::Process,
         Domain::System,
         Domain::Board,
@@ -232,6 +240,7 @@ impl Domain {
             Self::Network => "network",
             Self::Power => "power",
             Self::Thermal => "thermal",
+            Self::Sensors => "sensors",
             Self::Process => "process",
             Self::System => "system",
             Self::Board => "board",
@@ -312,6 +321,8 @@ fn id_names_an_identifier(id: &str) -> bool {
 /// to classify as identifying by `every_curated_identifier_exists`, so a rename
 /// cannot silently turn one back into a leak.
 const CURATED_IDENTIFIERS: &[&str] = &[
+    "sensors.{n}.label",       // some providers allow arbitrary custom names
+    "sensors.{n}.device",      // can contain a serial or an assigned device name
     "board.chassis.asset_tag", // owner/vendor asset tag, unique per unit
     "system.domain",           // AD / network domain — names the organisation
     "system.kernel.cmdline",   // carries root=UUID=, hostnames, device paths
@@ -383,7 +394,9 @@ impl Entity {
         if value.is_nan() {
             return Some(format!("{} is NaN", self.id));
         }
-        if value < 0.0 && !unit.allows_negative() {
+        // Hardware sensor providers can report directional power, such as battery charging.
+        let directional_power = self.domain == Domain::Sensors && unit == Unit::Watts;
+        if value < 0.0 && !unit.allows_negative() && !directional_power {
             return Some(format!(
                 "{} = {value} is negative, which {} cannot be",
                 self.id,
@@ -4754,6 +4767,7 @@ impl Ontology {
 
         // The full hardware inventory, one file per area. See `extended`.
         extended::declare(&mut add);
+        live_sensors::declare(&mut add);
 
         Self {
             version: ONTOLOGY_VERSION.to_string(),
