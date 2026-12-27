@@ -29,7 +29,6 @@
 
 use super::{now_secs, Confidence, Evidence, Finding, ScanStatus, Severity, Subject};
 use serde::{Deserialize, Serialize};
-use sha2::{Digest, Sha256};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -93,8 +92,9 @@ pub fn state_of(path: &Path) -> FileState {
         }
     };
 
+    use ic_core::traits::Digest;
     use std::io::Read;
-    let mut hasher = Sha256::new();
+    let mut hasher = ic_hash::Sha256::new();
     let mut buf = vec![0u8; 64 * 1024];
     loop {
         match file.read(&mut buf) {
@@ -108,8 +108,16 @@ pub fn state_of(path: &Path) -> FileState {
         }
     }
 
+    let digest = match hasher.finalize() {
+        Ok(d) => d,
+        Err(e) => {
+            return FileState::Unreadable {
+                reason: format!("SHA-256 unavailable: {e}"),
+            }
+        }
+    };
     FileState::Hashed {
-        sha256: hex::encode(hasher.finalize()),
+        sha256: hex::encode(digest),
         size_bytes: meta.len(),
     }
 }

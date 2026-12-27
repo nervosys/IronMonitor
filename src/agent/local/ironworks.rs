@@ -78,7 +78,7 @@ impl IronWorksClient {
     pub fn new(endpoint: &str) -> Result<Self> {
         #[cfg(feature = "remote-backends")]
         {
-            let client = reqwest::Client::builder()
+            let client = crate::tls::client_builder()
                 .timeout(std::time::Duration::from_secs(120))
                 .build()
                 .map_err(|e| IronError::Network(e.to_string()))?;

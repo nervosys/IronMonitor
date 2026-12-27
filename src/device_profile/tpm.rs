@@ -13,7 +13,7 @@
 //! and root or the `tss` group on Linux, so most Linux installs send nothing.
 
 use super::Builder;
-use sha2::{Digest, Sha256};
+use ic_core::traits::Digest;
 use std::collections::BTreeMap;
 
 const CC_GET_CAPABILITY: u32 = 0x0000_017A;
@@ -81,7 +81,11 @@ pub(super) fn collect(b: &mut Builder) {
     // the server asked for, to minimise where two clients could diverge.
     for (handle, alg) in [(EK_RSA_HANDLE, "rsa2048"), (EK_ECC_HANDLE, "ecc-p256")] {
         if let Some(key) = read_public(&tpm, handle) {
-            let digest = Sha256::digest(spki_der(&key));
+            // IronCrypto's SHA-256 refuses only after a failed self-test;
+            // then the property is left unset.
+            let Ok(digest) = ic_hash::Sha256::digest(&spki_der(&key)) else {
+                break;
+            };
             b.put("device.tpm_ek", Some(hex(&digest)));
             b.put("device.tpm_ek_alg", Some(alg));
             break;
@@ -490,7 +494,10 @@ mod tests {
             modulus: unhex(RSA_MOD),
             exponent: 65537,
         };
-        assert_eq!(hex(&Sha256::digest(spki_der(&key))), RSA_SPKI_SHA256);
+        assert_eq!(
+            hex(&ic_hash::Sha256::digest(&spki_der(&key)).unwrap()),
+            RSA_SPKI_SHA256
+        );
     }
 
     #[test]
@@ -499,7 +506,10 @@ mod tests {
             x: unhex(ECC_X),
             y: unhex(ECC_Y),
         };
-        assert_eq!(hex(&Sha256::digest(spki_der(&key))), ECC_SPKI_SHA256);
+        assert_eq!(
+            hex(&ic_hash::Sha256::digest(&spki_der(&key)).unwrap()),
+            ECC_SPKI_SHA256
+        );
     }
 
     #[test]

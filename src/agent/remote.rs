@@ -95,7 +95,7 @@ impl RemoteClient {
 
         #[cfg(feature = "remote-backends")]
         {
-            let mut builder = reqwest::blocking::Client::builder()
+            let mut builder = crate::tls::blocking_client_builder()
                 .timeout(config.timeout)
                 .pool_max_idle_per_host(0); // Disable connection pooling to avoid stale connections
 

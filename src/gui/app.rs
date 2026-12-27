@@ -8276,7 +8276,7 @@ impl IronMonitorApp {
         endpoint: &str,
         api_key: &str,
     ) -> Vec<String> {
-        let Ok(client) = reqwest::blocking::Client::builder()
+        let Ok(client) = crate::tls::blocking_client_builder()
             .timeout(Duration::from_secs(5))
             .connect_timeout(Duration::from_secs(2))
             .build()

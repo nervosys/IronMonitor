@@ -140,33 +140,15 @@ fn random_hex_32() -> String {
     out
 }
 
-#[cfg(unix)]
+/// IronCrypto's DRBG, seeded from the operating system's entropy source:
+/// the random generator every program in the IronSecurity stack uses.
 fn fill_random(buf: &mut [u8]) {
-    use std::io::Read as _;
-    // `/dev/urandom` rather than another dependency for sixteen bytes drawn
-    // once per machine per lifetime.
-    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
-        if f.read_exact(buf).is_ok() {
-            return;
-        }
-    }
-    fill_random_fallback(buf);
-}
-
-#[cfg(windows)]
-fn fill_random(buf: &mut [u8]) {
-    // SAFETY: `ProcessPrng` fills exactly `buf.len()` bytes and does not retain
-    // the pointer. It is documented as always succeeding on supported Windows,
-    // and the fallback below covers the case where it somehow does not.
-    let ok = unsafe { windows::Win32::Security::Cryptography::ProcessPrng(buf) };
-    if ok.as_bool() {
+    if ic_drbg::Rng::from_os()
+        .and_then(|mut rng| rng.fill(buf))
+        .is_ok()
+    {
         return;
     }
-    fill_random_fallback(buf);
-}
-
-#[cfg(not(any(unix, windows)))]
-fn fill_random(buf: &mut [u8]) {
     fill_random_fallback(buf);
 }
 

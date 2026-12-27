@@ -393,7 +393,7 @@ fn cpu_features() -> Option<String> {
 fn ollama(b: &mut Builder) {
     #[cfg(feature = "remote-backends")]
     {
-        let Ok(client) = reqwest::blocking::Client::builder()
+        let Ok(client) = crate::tls::blocking_client_builder()
             .timeout(std::time::Duration::from_secs(2))
             .redirect(reqwest::redirect::Policy::none())
             .build()

@@ -41,6 +41,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `NERVOSYS_TELEMETRY=0` and an opt-out recorded by another NERVOSYS app stop
   the push before anything is registered. IronMonitor's own consent and
   `--no-telemetry` / `--offline` / `IRONMON_NO_TELEMETRY` are unchanged.
+- **HTTPS runs on IronCrypto through rustls**, not the operating system's TLS library,
+  and offers a post-quantum hybrid key exchange first. Certificates are checked
+  against Mozilla's public roots, so one that only the operating system trusts, such
+  as a private or company CA on an internal AI server or a proxy, is now refused.
+  Plain `http://` endpoints are unaffected. Hashing and random ids use IronCrypto too.
 
 ### Fixed
 

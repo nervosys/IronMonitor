@@ -198,7 +198,7 @@ struct Transport(Option<reqwest::blocking::Client>);
 impl Transport {
     fn new() -> Transport {
         Transport(
-            reqwest::blocking::Client::builder()
+            crate::tls::blocking_client_builder()
                 .timeout(Duration::from_secs(10))
                 .redirect(reqwest::redirect::Policy::none())
                 .user_agent(concat!("ironmon/", env!("CARGO_PKG_VERSION")))
@@ -291,7 +291,7 @@ pub fn readback() -> Readback {
     let Some(tok) = token() else {
         return Readback::NoToken;
     };
-    let Ok(client) = reqwest::blocking::Client::builder()
+    let Ok(client) = crate::tls::blocking_client_builder()
         .timeout(Duration::from_secs(10))
         .redirect(reqwest::redirect::Policy::none())
         .build()
