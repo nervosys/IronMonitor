@@ -343,7 +343,7 @@ const JUDGED: &[(&str, &str, &str, &str)] = &[
         "threads",
         concat!(
             "the number of logical cores the CPU reader enumerated, or ",
-            "num_cpus::get() on macOS",
+            "std::thread::available_parallelism on macOS",
         ),
     ),
     (

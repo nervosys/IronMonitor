@@ -440,7 +440,7 @@ enum ChatRole {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Tab {
+pub(super) enum Tab {
     Agents,
     Inference,
     Overview,
@@ -1027,7 +1027,7 @@ impl IronMonitorApp {
             .map(|s| s.cores.len())
             .unwrap_or(0);
         #[cfg(not(target_os = "windows"))]
-        let cpu_core_count = num_cpus::get();
+        let cpu_core_count = std::thread::available_parallelism().map_or(1, usize::from);
 
         // Get initial CPU stats.
         //
@@ -2334,166 +2334,14 @@ impl eframe::App for IronMonitorApp {
 impl IronMonitorApp {
     /// Draw navigation and host controls in the compact native window header.
     pub(super) fn draw_top_panel(&mut self, ctx: &egui::Context) {
-        let palette_ctx = ctx.clone();
-        // Compact navigation header
         egui::TopBottomPanel::top("top_panel").show(ctx, |ui| {
-            ui.add_space(2.0);
-            // Reserve the right edge for host controls; tabs wrap within their
-            // remaining width rather than displacing or overlapping the controls.
-            //
-            // The reserve and the tab padding are what decide whether the strip
-            // is one row or two on a laptop. At the theme's 10 px button padding
-            // and a 220 px reserve the thirteen tabs needed a 1400 px window, so
-            // every 13" panel paid a second 26 px row. The host label truncates,
-            // so the reserve only has to hold the gear and a useful prefix.
-            const HOST_CONTROLS_WIDTH: f32 = 150.0;
-            ui.horizontal_top(|ui| {
-                let tabs_width =
-                    (ui.available_width() - HOST_CONTROLS_WIDTH - ui.spacing().item_spacing.x)
-                        .max(0.0);
-                ui.allocate_ui_with_layout(
-                    egui::vec2(tabs_width, ui.spacing().interact_size.y),
-                    egui::Layout::left_to_right(egui::Align::Center).with_main_wrap(true),
-                    |ui| {
-                        ui.set_min_width(tabs_width);
-                        // Four px either side of each label and two between tabs
-                        // are what the fourteen tabs need on one 13" row; the
-                        // label itself is what identifies the tab, so it stays.
-                        ui.spacing_mut().button_padding.x = 4.0;
-                        ui.spacing_mut().item_spacing.x = 2.0;
-                        // Tabs - use local variable to avoid borrow issues
-                        let current = self.current_tab;
-                        let tab_color = |tab: Tab| {
-                            if current == tab {
-                                theme::color(&palette_ctx, CyberColors::CYAN)
-                            } else {
-                                theme::color(&palette_ctx, CyberColors::TEXT_SECONDARY)
-                            }
-                        };
-
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Inference,
-                            RichText::new("🧠 Inference")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Inference))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Agents,
-                            RichText::new("🧭 Agents")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Agents))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Overview,
-                            RichText::new("📊 Overview")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Overview))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Cpu,
-                            RichText::new("🔲 CPU")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Cpu))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Accelerators,
-                            RichText::new("⚡ Accelerators")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Accelerators))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Memory,
-                            RichText::new("💾 Memory")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Memory))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Disk,
-                            RichText::new("💿 Disk")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Disk))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Processes,
-                            RichText::new("📋 Processes")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Processes))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Network,
-                            RichText::new("🌐 Network")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Network))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Connections,
-                            RichText::new("🔌 Sockets")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Connections))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::NetworkTools,
-                            RichText::new("🔧 Tools")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::NetworkTools))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Peripherals,
-                            RichText::new("🔌 Peripherals")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Peripherals))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::SystemInfo,
-                            RichText::new("🖥️ System")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::SystemInfo))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::Profiles,
-                            RichText::new("🛠 Profiles")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::Profiles))),
-                        );
-                        ui.selectable_value(
-                            &mut self.current_tab,
-                            Tab::AIAssistant,
-                            RichText::new("🤖 AI")
-                                .color(theme::color(&palette_ctx, tab_color(Tab::AIAssistant))),
-                        );
-                    },
-                );
-                ui.allocate_ui(
-                    egui::vec2(HOST_CONTROLS_WIDTH, ui.spacing().interact_size.y),
-                    |ui| {
-                        ui.set_min_width(HOST_CONTROLS_WIDTH);
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            let settings_btn = ui.add(
-                                egui::Button::new(RichText::new("⚙").size(16.0))
-                                    .fill(egui::Color32::TRANSPARENT)
-                                    .stroke(egui::Stroke::NONE),
-                            );
-                            if settings_btn.clicked() {
-                                self.show_settings = !self.show_settings;
-                            }
-                            settings_btn.on_hover_text("Settings");
-                            ui.add_space(8.0);
-                            ui.add(
-                                egui::Label::new(
-                                    RichText::new(format!("{}@{}", self.hostname, self.os_info))
-                                        .color(theme::color(
-                                            &palette_ctx,
-                                            CyberColors::TEXT_SECONDARY,
-                                        ))
-                                        .small(),
-                                )
-                                .truncate(),
-                            );
-                        });
-                    },
-                );
-            });
-            ui.add_space(2.0);
+            let host = format!("{}@{}", self.hostname, self.os_info);
+            super::dewey_chrome::draw_native(
+                ui,
+                &mut self.current_tab,
+                &mut self.show_settings,
+                &host,
+            );
         });
     }
 
@@ -2527,30 +2375,8 @@ impl IronMonitorApp {
     /// Returns the accepted names when the input matches none, so a caller is told
     /// what it may ask for rather than silently getting the default.
     pub fn select_tab_by_name(&mut self, name: &str) -> Result<(), Vec<&'static str>> {
-        let all = [
-            ("inference", Tab::Inference),
-            ("agents", Tab::Agents),
-            ("overview", Tab::Overview),
-            ("cpu", Tab::Cpu),
-            ("accelerators", Tab::Accelerators),
-            ("memory", Tab::Memory),
-            ("disk", Tab::Disk),
-            ("processes", Tab::Processes),
-            ("network", Tab::Network),
-            ("tools", Tab::NetworkTools),
-            ("connections", Tab::Connections),
-            ("system", Tab::SystemInfo),
-            ("peripherals", Tab::Peripherals),
-            ("profiles", Tab::Profiles),
-            ("ai", Tab::AIAssistant),
-        ];
-        match all.iter().find(|(n, _)| n.eq_ignore_ascii_case(name)) {
-            Some((_, tab)) => {
-                self.current_tab = *tab;
-                Ok(())
-            }
-            None => Err(all.iter().map(|(n, _)| *n).collect()),
-        }
+        self.current_tab = super::dewey_chrome::tab_by_name(name)?;
+        Ok(())
     }
 }
 

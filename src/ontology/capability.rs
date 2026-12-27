@@ -480,6 +480,25 @@ pub fn catalogue() -> Vec<Capability> {
                 ]),
                 implemented_everywhere,
             ),
+            D::Sensors => (
+                "per-channel hardware sensor readings from Linux hwmon and native USB cooling controllers",
+                per(&[
+                    (Platform::Linux, Support::Implemented),
+                    (
+                        Platform::Windows,
+                        Support::Partial {
+                            missing: "the native USB cooling reader covers selected models; generic motherboard Super I/O and embedded-controller readings need a native backend".into(),
+                        },
+                    ),
+                    (
+                        Platform::MacOS,
+                        Support::Unimplemented {
+                            reason: "there is no macOS transport for these per-channel sensor readers".into(),
+                        },
+                    ),
+                ]),
+                implemented_everywhere,
+            ),
             D::Agents => (
                 "agent activity from IronObserver recordings: sessions, subagent workflows, token totals and import status",
                 per(&[

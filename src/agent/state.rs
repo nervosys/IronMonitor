@@ -376,7 +376,7 @@ impl SystemState {
             return Some(CpuState {
                 name: identity.model_name.clone(),
                 cores: identity.physical_cores,
-                threads: num_cpus::get(),
+                threads: std::thread::available_parallelism().map_or(1, usize::from),
                 utilization: None,
                 temperature_c: None,
                 frequency_mhz: None,
@@ -657,7 +657,7 @@ impl GpuState {
     /// comfortably empty is a missed alarm, not a safe default.
     pub fn memory_usage_percent(&self) -> Option<f32> {
         let (used, total) = (self.memory_used_mb?, self.memory_total_mb?);
-        (total > 0).then(|| (used as f32 / total as f32) * 100.0)
+        (total > 0).then_some((used as f32 / total as f32) * 100.0)
     }
 
     /// Power draw as a percentage of the limit, when both were measured.

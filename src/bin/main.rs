@@ -1,4 +1,4 @@
-//! CLI tool for IronMonitor (ironmon)
+// CLI tool for IronMonitor (ironmon).
 
 #[cfg(feature = "cli")]
 use clap::{CommandFactory, Parser, Subcommand};
@@ -44,10 +44,14 @@ enum Commands {
         #[arg(long)]
         frame: bool,
 
-        /// Tab to render with --frame (inference, overview, cpu, memory, disk,
+        /// Tab to render with --frame or select for --agent (inference, overview, cpu, memory, disk,
         /// processes, network, system, peripherals, profiles, ai, ...)
         #[arg(long, default_value = "inference")]
         tab: String,
+
+        /// Drive the DeweyGUI navigation through JSON Lines on stdin and stdout
+        #[arg(long, conflicts_with_all = ["frame", "script"])]
+        agent: bool,
 
         /// Inspect the GUI from a script and report the result; `-` reads stdin
         ///
@@ -807,8 +811,15 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     match &cli.command {
         // GUI command - Graphical User Interface (default if no command given)
         #[cfg(feature = "gui")]
-        Some(Commands::Gui { frame, tab, script }) => {
-            if let Some(source) = script {
+        Some(Commands::Gui {
+            frame,
+            tab,
+            script,
+            agent,
+        }) => {
+            if *agent {
+                ironmonitor::gui::run_agent(tab)?;
+            } else if let Some(source) = script {
                 handle_gui_script_command(source)?;
             } else if *frame {
                 handle_gui_frame_command(tab)?;
@@ -4573,9 +4584,7 @@ fn handle_snapshot_command(
 ) -> Result<(), Box<dyn std::error::Error>> {
     use ironmonitor::ontology::{resolve, Domain};
 
-    let mut readings = resolve::snapshot();
-
-    if let Some(d) = domain {
+    let mut readings = if let Some(d) = domain {
         let Some(parsed) = Domain::parse(d) else {
             eprintln!("Unknown domain {d:?}. Known domains:");
             for known in Domain::ALL {
@@ -4583,9 +4592,10 @@ fn handle_snapshot_command(
             }
             std::process::exit(1);
         };
-        let prefix = format!("{}.", parsed.as_str());
-        readings.retain(|r| r.id.starts_with(&prefix));
-    }
+        resolve::sample_segment(parsed.as_str())
+    } else {
+        resolve::snapshot()
+    };
     if resolved_only {
         readings.retain(|r| r.value.is_some());
     }

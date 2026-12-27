@@ -15,6 +15,7 @@ pub mod app;
 mod agents_tab;
 mod cards;
 mod chart_fit;
+mod dewey_chrome;
 pub mod headless;
 mod inference_tab;
 mod profile_tab;
@@ -255,6 +256,11 @@ fn opening_geometry(
     let position =
         room.work_area.min + ((room.work_area.size() - outer) * 0.5).max(egui::Vec2::ZERO);
     (size, Some(position))
+}
+
+/// Run the DeweyGUI navigation session over JSON Lines.
+pub fn run_agent(tab: &str) -> Result<(), Box<dyn std::error::Error>> {
+    dewey_chrome::run_agent(tab)
 }
 
 /// Run the IronMonitor GUI application

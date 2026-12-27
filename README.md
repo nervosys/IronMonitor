@@ -171,6 +171,18 @@ block a connection, kill a process, or quarantine a file.
 - Packet errors and drops
 - Link speed and state
 
+### Hardware Sensors
+
+`ironmon snapshot --domain sensors` lists individual hardware channels with their
+device labels, units, and source. On Linux it reads the kernel's hwmon interface,
+including temperatures, voltages, current, power, energy, fan RPM, and PWM duty
+where the driver exposes them.
+
+On Windows and Linux, IronMonitor reads ARCTIC Fan Controller and Aquacomputer
+D5 Next, QUADRO, and OCTO telemetry directly through the OS HID interface.
+These readers expose per-channel fan RPM and duty, with temperature and
+electrical measurements where the model reports them. See the [native sensor coverage](docs/MOTHERBOARD_MONITORING.md#extended-hardware-sensors).
+
 ### Process Monitoring with GPU Attribution
 
 IronMonitor uniquely correlates system processes with GPU usage across all vendors:

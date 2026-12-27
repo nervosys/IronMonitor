@@ -19,6 +19,8 @@ pub mod linux;
 
 mod cpu_temp;
 mod smart;
+#[cfg(any(target_os = "linux", target_os = "windows"))]
+pub(crate) mod usb_cooling;
 
 pub use cpu_temp::read_cpu_temperatures;
 pub use smart::read_storage_temperatures;

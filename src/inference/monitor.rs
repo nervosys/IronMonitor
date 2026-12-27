@@ -190,7 +190,7 @@ impl Hardware {
 
 fn mean(values: impl Iterator<Item = f64>) -> Option<f64> {
     let (sum, n) = values.fold((0.0, 0usize), |(s, n), v| (s + v, n + 1));
-    (n > 0).then(|| sum / n as f64)
+    (n > 0).then_some(sum / n as f64)
 }
 
 /// Sparkline history for the hardware tiles. An absent reading adds no point, so a
@@ -411,7 +411,7 @@ fn since_start(state: &SourceState, seconds: &str, count: &str) -> Option<f64> {
     let sample = state.latest.as_ref()?;
     let s = *sample.seconds.get(seconds)?;
     let n = *sample.counters.get(count)?;
-    (s > 0.0 && n > 0).then(|| n as f64 / s)
+    (s > 0.0 && n > 0).then_some(n as f64 / s)
 }
 
 /// One tile: a headline value with its unit, a line of detail, and a sparkline.
@@ -915,7 +915,7 @@ fn latency_tile(state: Option<&SourceState>) -> Tile {
             .filter_map(|def| {
                 let s = *sample.seconds.get(def.seconds)?;
                 let n = *sample.counters.get(def.count)?;
-                (n > 0).then(|| (def.key, s / n as f64))
+                (n > 0).then_some((def.key, s / n as f64))
             })
             .collect();
         (totals, true)
