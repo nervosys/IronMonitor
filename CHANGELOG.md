@@ -9,6 +9,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Changed
 
+- **HTTPS trusts the certificates the operating system trusts again**, as it did before
+  8.0.0, so a private or company CA installed on the machine works for an internal AI
+  server or a proxy. Encryption stays on IronCrypto. On Linux this needs the system's
+  CA certificates (`ca-certificates` on most distributions), which a minimal container
+  may lack. `reqwest` moves to 0.13.
 - Dependencies: `toml` 0.9, `chrono` 0.4.46 and `hostname` 0.4.2. `owned_ttf_parser` and
   `pin-project-lite` move off versions their authors have yanked.
 

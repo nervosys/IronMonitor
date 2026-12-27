@@ -1,7 +1,7 @@
 //! HTTP clients on IronCrypto.
 //!
 //! reqwest is compiled with no cryptography provider of its own
-//! (`rustls-tls-webpki-roots-no-provider`), so a client it builds uses the
+//! (`rustls-no-provider`), so a client it builds uses the
 //! process-wide rustls provider, and fails to build if there is none. Every
 //! client here therefore comes from this module, which installs IronCrypto's
 //! client provider (`ic_rustls::client_provider()`: post-quantum hybrid key
@@ -19,17 +19,16 @@ pub fn install() {
     });
 }
 
-/// A rustls client configuration on IronCrypto trusting the Mozilla roots, for
-/// code that speaks TLS itself rather than through reqwest (the endpoint probe).
+/// A rustls client configuration on IronCrypto that trusts what the operating system
+/// trusts, as the reqwest clients do, for code that speaks TLS itself rather than
+/// through reqwest (the endpoint probe).
 pub fn client_config() -> Result<std::sync::Arc<rustls::ClientConfig>, rustls::Error> {
-    let roots = rustls::RootCertStore {
-        roots: webpki_roots::TLS_SERVER_ROOTS.to_vec(),
-    };
+    use rustls_platform_verifier::BuilderVerifierExt;
     let config = rustls::ClientConfig::builder_with_provider(std::sync::Arc::new(
         ic_rustls::client_provider(),
     ))
     .with_safe_default_protocol_versions()?
-    .with_root_certificates(roots)
+    .with_platform_verifier()?
     .with_no_client_auth();
     Ok(std::sync::Arc::new(config))
 }
@@ -48,6 +47,23 @@ pub fn blocking_client_builder() -> reqwest::blocking::ClientBuilder {
 
 #[cfg(test)]
 mod tests {
+    /// Network: a reqwest client accepts a public host and refuses a certificate that
+    /// chains to no trusted root. The endpoint probe has its own such test.
+    #[test]
+    #[ignore = "needs the network"]
+    fn a_client_checks_certificates_with_the_operating_system() {
+        let client = super::blocking_client_builder().build().unwrap();
+        client.head("https://github.com/").send().unwrap();
+        let refused = client
+            .head("https://untrusted-root.badssl.com/")
+            .send()
+            .unwrap_err();
+        assert!(
+            format!("{refused:?}").contains("UnknownIssuer"),
+            "{refused:?}"
+        );
+    }
+
     /// A client built elsewhere has no TLS provider unless something else installed one
     /// first, so it fails at run time, and callers that ignore the error go quiet.
     #[test]
