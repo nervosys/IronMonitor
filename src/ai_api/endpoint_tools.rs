@@ -340,7 +340,7 @@ fn probe(p: Params) -> Result<Value> {
         .map_err(|e| IronError::Other(e.to_string()))?;
     let mut stream: Box<dyn ReadWrite> = if url.scheme() == "https" {
         // rustls on IronCrypto (`crate::tls`), certificates checked against
-        // the Mozilla roots. The socket's timeouts are reset to the time left
+        // the operating system's trusted certificates. The socket's timeouts are reset to the time left
         // before every step, so the deadline bounds the whole handshake.
         let config = crate::tls::client_config().map_err(|e| IronError::Other(e.to_string()))?;
         let name = rustls::pki_types::ServerName::try_from(host.to_string())
