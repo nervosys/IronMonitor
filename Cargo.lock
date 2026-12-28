@@ -2907,7 +2907,7 @@ checksum = "469fb0b9cefa57e3ef31275ee7cacb78f2fdca44e4765491884a2b119d4eb130"
 
 [[package]]
 name = "ironmonitor"
-version = "8.0.0"
+version = "8.1.0"
 dependencies = [
  "arc-swap",
  "arrow-array",
