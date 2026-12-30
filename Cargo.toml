@@ -208,7 +208,7 @@ nvml-wrapper = { version = "0.10", optional = true }
 # dependency beneath it, which is how this lasted: every individual line was right.
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
-nix = { version = "0.29", features = ["fs", "process", "user", "signal"] }
+nix = { version = "0.31", features = ["fs", "process", "user", "signal"] }
 
 [target.'cfg(target_os = "linux")'.dependencies]
 # AMD GPU support via libdrm (we'll implement direct syscalls for now)
