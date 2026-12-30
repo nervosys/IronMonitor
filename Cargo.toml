@@ -185,7 +185,7 @@ iceberg = { version = "0.10", optional = true }
 # Named directly because the type appears in this crate's own code, not merely
 # in Iceberg's; a re-export would tie us to Iceberg's choice of what to expose.
 parquet = { version = "58", optional = true, default-features = false, features = ["arrow"] }
-arrow-array = { version = "58", optional = true }
+arrow-array = { version = "60", optional = true }
 arrow-schema = { version = "58", optional = true }
 
 # NVML bindings. Declared here rather than per-target because the `nvidia` feature
